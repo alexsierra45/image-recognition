@@ -79,6 +79,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-043 | 2026-10-23 | D3-acc | CNN propia a 112 px con la receta de accuracy | EXP-037 | 0,799 ± 0,002 | 0,805 | `EXP-043_cnn112*` | ejecutado |
 | EXP-044 | 2026-10-23 | D3-acc | VGG16 / ResNet50 / InceptionV3 desde cero con la receta de accuracy | EXP-039 | 0,800 (ResNet50) / 0,803 (InceptionV3) | 0,811 / 0,818 | `EXP-044_*` | ejecutado (empate con la CNN propia; VGG16 colapsa en 2 de 3) |
 | **EXP-045** | 2026-10-23 | D3-acc | **VGG16 con BN después de cada convolución (plan B, ISS-014)** | EXP-044_vgg16 | **0,805 ± 0,003** | 0,809 | `EXP-045_vgg16_bn*` | ejecutado (0 colapsos) |
+| EXP-046 | 2026-10-24 | D3-acc | TTA (4 rotaciones; 4 rotaciones × 5 posiciones) sobre los modelos de EXP-043 | EXP-043 | — | — | `ensembles/EXP-046_*` | pendiente |
+| EXP-047 | 2026-10-24 | D3-acc | Bagging: 3 CNN a 112 px con muestras bootstrap y su ensemble | EXP-043 | — | — | `EXP-047_bag_cnn112*` | pendiente |
 
 ---
 
@@ -955,6 +957,16 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Conclusión:** se confirma la hipótesis. Con BN, las 3 semillas entrenan y VGG16 pasa de ser la peor arquitectura a tener la val acc media más alta de la entrega 3 (0,805), empatada con InceptionV3, ResNet50 y la CNN propia. Resuelve ISS-014. Encaja con [R6]: lo que impedía entrenar VGG16 desde cero era la escala de las activaciones, no la capacidad. A la vista de la ventana de lr de EXP-038, que BN amplía, probablemente admitiría una lr mayor, pero no se ha probado.
 - **Nota para la entrega 4:** `keras.applications` no trae pesos de ImageNet para VGG16-BN. Por eso el transfer learning usará VGG16 sin BN, y la comparación entre entrenar desde cero y usar pesos preentrenados tendrá que decir qué variante es cada una.
 
+### EXP-046: Test-time augmentation sobre la CNN propia a 112 px (IDEA-014)
+- **Fecha:** 2026-10-24 · **Base:** `EXP-043_cnn112` (los 3 modelos guardados, sin reentrenar) · **Estado:** pendiente
+- **Hipótesis:** promediar la predicción sobre transformaciones que no cambian la clase reduce su varianza [R40, §4.1]. A diferencia de la ffNN (EXP-026), esta CNN se entrenó con rotaciones y desplazamientos, así que las vistas transformadas son imágenes que ya conoce. Se espera +0,5 pp o más de val accuracy.
+- **Cambio:** solo la predicción. (a) 4 rotaciones de 90°; (b) 4 rotaciones × 5 posiciones (desplazamientos de 4 px, dentro de los ±7 px del entrenamiento). Cada semilla por separado (comparación pareada con su accuracy sin TTA) y el ensemble de las 3 semillas sin y con TTA. Este último es la referencia de EXP-047.
+
+### EXP-047: Bagging de la CNN propia a 112 px (IDEA-015)
+- **Fecha:** 2026-10-24 · **Base:** EXP-043 (receta y semillas 1-3) · **Estado:** pendiente
+- **Hipótesis:** el bagging reduce la varianza [R54], pero en redes profundas suele perder frente al ensemble de semillas entrenado con todo el train, porque cada miembro ve un 37 % menos de imágenes únicas [R55]. Se espera que los miembros sueltos pierdan 1-2 pp frente a EXP-043, y que el ensemble bootstrap no supere al ensemble de semillas.
+- **Cambio:** `bootstrap=True`, el único cambio (CHG-035). 3 miembros (semillas 1-3), y su ensemble sin y con TTA.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1334,6 +1346,11 @@ Resuelve ISS-016. `experiment_utils.csv_lock()` crea `experiments.csv.lock` con 
   - Construir `cache/test_224.npy` y `cache/test_112.npy` desde los 2 365 TIF de test tardó 199 s.
   - `prediction.json` (no versionado) tiene las 2 365 predicciones de test. Las clases más predichas son Small car (494), Building (403) y Motorboat (342).
 
+### CHG-035: TTA con desplazamientos, bagging (`bootstrap`) y sus fases en `sweep.py` (2026-10-24)
+- **`tools/ensemble_eval.py`:** nuevo modo `--tta rot90_shiftK`, que promedia 4 rotaciones × 5 posiciones (centro y ±K px en cada eje, con borde reflejado como la augmentation `shiftK` del entrenamiento). Nueva opción `--no-train`, que no predice el train porque con 20 vistas es lo lento. `main()` devuelve el resultado. Verificado con un array de prueba: desplazar +2 filas da la fila 2 del original.
+- **`experiment_utils`:** clave nueva `bootstrap` (False por defecto). Si es True, `run_experiment` entrena con N índices de train tomados con reemplazo, con un generador propio (`default_rng([seed, 2])`) para no alterar la secuencia aleatoria del resto del run. La métrica final de train se calcula ahora siempre sobre el train completo (`data['train']`), y no sobre los índices de entrenamiento. Sin bootstrap son los mismos, así que los runs anteriores no cambian; con bootstrap, así la brecha train-val es comparable. Verificado: las muestras de las semillas 1-3 tienen 63,1 / 63,4 / 63,7 % de imágenes únicas (lo esperado, 1 − 1/e = 63,2 %) y ninguna toca validación.
+- **`sweep.py`:** `d3acc_bag` (`_s1`..`_s3`) lanza EXP-047. `eval_tta_cnn112` lanza EXP-046 y `eval_bag_cnn112` evalúa el ensemble de EXP-047. Comprobado contra `experiments.csv`: EXP-047 solo cambia `bootstrap` respecto a `EXP-043_cnn112`.
+
 ---
 
 ## Incidencias (ISS)
@@ -1478,6 +1495,18 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 ### Etapas futuras del curso (para no perderlas de vista)
 - **CNN:** conectividad local, compartición de pesos y equivarianza a traslaciones reducen los parámetros en órdenes de magnitud frente a la ffNN [R8 §9.2].
 - **Arquitecturas conocidas desde cero frente a transfer learning:** la transferibilidad de las features baja con la distancia entre dominios [R12]. El paso de ImageNet (fotos naturales) a imágenes aéreas es un salto de dominio grande, así que conviene comparar congelar capas frente a fine-tuning completo.
+
+### IDEA-014: Test-time augmentation sobre la CNN a 112 px (rotaciones y desplazamientos) · en prueba → EXP-046
+- **Qué:** predecir cada imagen con las 4 rotaciones de 90°, o con 4 rotaciones × 5 posiciones (centro y ±4 px), y promediar las probabilidades. Se aplica a los 3 modelos guardados de EXP-043, sin reentrenar (`tools/ensemble_eval.py`). Propuesta del usuario (2026-10-24).
+- **Por qué:** promediar la predicción sobre transformaciones que no cambian la clase reduce su varianza [R40, §4.1]. En la ffNN (EXP-026) no ayudó, pero aquella red no se entrenó con desplazamientos. La CNN de EXP-043 sí, con ±7 px, y tiene otro sesgo inductivo.
+- **Coste/riesgo:** sin entrenamiento; un trabajo de ≤ 20 min en `debug-gpu`. Multiplica por 4 o por 20 el coste de predecir.
+- **Éxito:** +≥ 0,5 pp de val accuracy en las 3 semillas (pareado, con el mismo modelo con y sin TTA).
+
+### IDEA-015: Bagging de la CNN a 112 px · en prueba → EXP-047
+- **Qué:** entrenar K = 3 CNN con la receta de EXP-043, cada una con una muestra bootstrap del train (N con reemplazo, ~63,2 % de imágenes únicas), y promediar sus probabilidades. Se compara con el promedio de las 3 semillas de EXP-043, entrenadas con todo el train: el único factor que cambia es el bootstrap. Propuesta del usuario (2026-10-24).
+- **Por qué:** el bagging reduce la varianza de predictores inestables [R54]. **Riesgo conocido:** en redes profundas, el ensemble de inicializaciones distintas con todos los datos suele igualar o superar al bagging, porque cada miembro del bagging ve menos ejemplos únicos [R55]. El experimento lo medirá aquí.
+- **Coste/riesgo:** 3 entrenamientos de ~20 min en L40S y una clave nueva, `bootstrap`, en `run_experiment`. El entregable pasaría a ser un ensemble.
+- **Éxito:** que el ensemble bootstrap supere en val accuracy al ensemble de semillas con todos los datos.
 
 ---
 
@@ -1671,6 +1700,8 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **[R51]** Menon, Jayasumana, Rawat, Jain, Veit, Kumar (2021). *Long-tail learning via logit adjustment*. ICLR.
 - **[R52]** Luo, Li, Urtasun, Zemel (2016). *Understanding the Effective Receptive Field in Deep Convolutional Neural Networks*. NeurIPS. (el campo receptivo efectivo es mucho menor que el teórico)
 - **[R53]** CeSViMa (UPM). *Guía de usuario de Magerit*: descripción general, ejecución de trabajos, aplicaciones y preguntas frecuentes. https://docs.cesvima.upm.es/magerit/ (consultada el 2026-10-23)
+- **[R54]** Breiman (1996). *Bagging Predictors*. Machine Learning, 24(2), 123-140.
+- **[R55]** Lakshminarayanan, Pritzel, Blundell (2017). *Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles*. NeurIPS. (ensembles de redes con inicializaciones distintas; el bagging no les aporta)
 
 ---
 

@@ -73,6 +73,7 @@ DEFAULT_CFG = {
     # imbalance and augmentation
     'class_weight': None,     # None | 'inverse' | 'sqrt'
     'oversample': None,       # None | alpha: sample class c with prob proportional to n_c**(1 - alpha) (1 = balanced)
+    'bootstrap': False,       # True: train on a bootstrap sample of the training split (bagging, IDEA-015)
     'augment': [],            # subset of ['flip', 'rot90', 'color', 'shiftK', 'rcrop', 'jitter', 'erase'] (see augment_batch)
     'mix': None,              # None | 'mixup' | 'cutmix': mixes images and labels within the batch
     'mix_alpha': 0.2,         # Beta(alpha, alpha) of the mixing proportion
@@ -440,6 +441,8 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     keras.utils.set_random_seed(cfg['seed'])  # python, numpy and TF seeds
     data = get_data(cfg['res'], cfg['stratify'])
     x, y, tr, va = data['x'], data['y'], data['train'], data['valid']
+    if cfg['bootstrap']:   # N draws with replacement (~63.2 % unique images); own RNG stream, the rest of the run is unchanged
+        tr = np.random.default_rng([cfg['seed'], 2]).choice(tr, size=len(tr), replace=True)
 
     model = build_model(cfg, data)
     if cfg['loss'] == 'logit_adjust':
@@ -474,7 +477,8 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     if os.path.exists(model_path):
         model.load_weights(model_path)
     val = classification_metrics(y[va], predict_probs(model, x, va, cfg['eval_batch_size']))
-    trn = classification_metrics(y[tr], predict_probs(model, x, tr, cfg['eval_batch_size']))
+    full_tr = data['train']   # the whole training split, also with bootstrap (the gap stays comparable)
+    trn = classification_metrics(y[full_tr], predict_probs(model, x, full_tr, cfg['eval_batch_size']))
     val['inactive_units'] = inactive_units(model, x, va)
 
     row = {'id': run_id, 'exp_id': exp_id, 'phase': phase, 'change': change, 'params': model.count_params(),

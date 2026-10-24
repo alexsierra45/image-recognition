@@ -744,6 +744,48 @@ for _s in SEEDS:
     globals()['d3acc_vgg_bn_s%d' % _s] = lambda s=_s: d3acc_vgg_bn([s])
 
 
+def d3acc_bag(seeds=SEEDS):
+    # EXP-047 (IDEA-015): bagging of the own CNN at 112 px. Each member is the EXP-043 recipe trained on a bootstrap sample
+    # of the training split (bootstrap=True; Breiman 1996). The ensemble of the 3 members is compared with the ensemble
+    # of the 3 seeds of EXP-043 (same seeds, whole training split): the only change is the resampling.
+    for seed in seeds:
+        run_isolated(seeded('EXP-047_bag_cnn112', seed), 'EXP-047', 'd3acc', 'own CNN 112 px on a bootstrap sample (bagging)',
+                     dict(D3A_FINAL112, seed=seed, bootstrap=True))
+
+
+for _s in SEEDS:
+    globals()['d3acc_bag_s%d' % _s] = lambda s=_s: d3acc_bag([s])
+
+
+def _ensemble_eval():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
+    import ensemble_eval
+    return ensemble_eval
+
+
+def eval_tta_cnn112():
+    # EXP-046 (IDEA-014): test-time augmentation on the 3 saved models of EXP-043 (no training): each seed alone with
+    # 4 rotations and with 4 rotations x 5 positions (shifts of 4 px, inside the +-7 px of training), and the
+    # ensemble of the 3 seeds without / with TTA (the reference for the bagging of EXP-047).
+    ee = _ensemble_eval()
+    runs = [seeded('EXP-043_cnn112', s) for s in SEEDS]
+    for r in runs:
+        for tta in ('rot90', 'rot90_shift4'):
+            ee.main('EXP-046_%s_%s' % (tta, r), [r], tta, with_train=False)
+    ee.main('EXP-046_ens_EXP-043', runs)
+    for tta in ('rot90', 'rot90_shift4'):
+        ee.main('EXP-046_ens_%s_EXP-043' % tta, runs, tta, with_train=False)
+
+
+def eval_bag_cnn112():
+    # EXP-047: ensemble of the 3 bootstrap members (without and with the TTA of EXP-046) vs the seed ensemble of EXP-043.
+    ee = _ensemble_eval()
+    runs = [seeded('EXP-047_bag_cnn112', s) for s in SEEDS]
+    ee.main('EXP-047_ens_bag', runs)
+    for tta in ('rot90', 'rot90_shift4'):
+        ee.main('EXP-047_ens_bag_%s' % tta, runs, tta, with_train=False)
+
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.
