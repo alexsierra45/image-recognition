@@ -22,10 +22,10 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor experimento | Con criterio de accuracy (DEC-019), a 112 px empatan dentro del ruido VGG16-BN (**EXP-045**, 0,805), InceptionV3 (0,803), ResNet50 (0,800) y la **CNN propia a 112 px (EXP-043, 0,799 ± 0,002, con 5 veces menos parámetros)**. CNN propia a 32 px: EXP-042_shift2 (0,790). Receta común: sin tratamiento del desbalance, rotaciones + desplazamientos, monitor `val_accuracy`. Mejor ffNN: EXP-018 (etiqueta `ffnn-full-plan`) |
 | Entrega 2 (DEC-009) | Regularización; modelo `EXP-021_final` (BN + rotaciones de 90°): 0,643 ± 0,011 / 0,646 ± 0,015. **`ffNN_example.ipynb` entrena ahora este modelo** (CHG-019, run idéntico a la semilla 1). Documentos ampliados al nivel de la entrega 1 (CHG-020): paquete listo para Overleaf |
 | Entrega 1 (DEC-008) | Fases 0-5; modelo `EXP-010_bs256_sqrt_60ep` (0,616 ± 0,006 / 0,578 ± 0,007), el que entrenaba `ffNN_example.ipynb` hasta CHG-019 (versión en el commit `d557b09`). Documentos ampliados con las ediciones del usuario y la fase 4 (LeakyReLU) con figura (CHG-018) |
-| Mejor val accuracy / mean recall | Con criterio de accuracy: **0,805 ± 0,003** / 0,809 (EXP-045, VGG16-BN); CNN propia 0,799 ± 0,002 / 0,805 (EXP-043). Con el criterio anterior de recall: InceptionV3 0,795 / 0,825 (EXP-039). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
+| Mejor val accuracy / mean recall | **Con TTA (EXP-046): CNN propia a 112 px, 1 modelo + 20 vistas, 0,808; ensemble de 3 semillas + 20 vistas, 0,812 / 0,822.** Sin TTA: Con criterio de accuracy: **0,805 ± 0,003** / 0,809 (EXP-045, VGG16-BN); CNN propia 0,799 ± 0,002 / 0,805 (EXP-043). Con el criterio anterior de recall: InceptionV3 0,795 / 0,825 (EXP-039). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Comparación de la entrega 3 cerrada con criterio de accuracy** (EXP-040..EXP-045): las arquitecturas conocidas no superan a la CNN propia a 112 px por encima del ruido. El notebook entrena la CNN propia a 112 px y reproduce EXP-043 exactamente (CHG-034). Siguiente: actualizar los documentos de la entrega 3 (DEC-019). Entrega 4: transfer learning con VGG16 (sin BN: no hay pesos de ImageNet para VGG16-BN), ResNet50 e InceptionV3 |
+| Próximo paso | **EXP-046/EXP-047 (2026-10-24):** el TTA mejora (+1,0 pp con un modelo) y el bagging no (−1,9 pp); falta que el usuario decida si el notebook predice con TTA. **Comparación de la entrega 3 cerrada con criterio de accuracy** (EXP-040..EXP-045): las arquitecturas conocidas no superan a la CNN propia a 112 px por encima del ruido. El notebook entrena la CNN propia a 112 px y reproduce EXP-043 exactamente (CHG-034). Siguiente: actualizar los documentos de la entrega 3 (DEC-019). Entrega 4: transfer learning con VGG16 (sin BN: no hay pesos de ImageNet para VGG16-BN), ResNet50 e InceptionV3 |
 
 ## Índice de experimentos
 
@@ -79,8 +79,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-043 | 2026-10-23 | D3-acc | CNN propia a 112 px con la receta de accuracy | EXP-037 | 0,799 ± 0,002 | 0,805 | `EXP-043_cnn112*` | ejecutado |
 | EXP-044 | 2026-10-23 | D3-acc | VGG16 / ResNet50 / InceptionV3 desde cero con la receta de accuracy | EXP-039 | 0,800 (ResNet50) / 0,803 (InceptionV3) | 0,811 / 0,818 | `EXP-044_*` | ejecutado (empate con la CNN propia; VGG16 colapsa en 2 de 3) |
 | **EXP-045** | 2026-10-23 | D3-acc | **VGG16 con BN después de cada convolución (plan B, ISS-014)** | EXP-044_vgg16 | **0,805 ± 0,003** | 0,809 | `EXP-045_vgg16_bn*` | ejecutado (0 colapsos) |
-| EXP-046 | 2026-10-24 | D3-acc | TTA (4 rotaciones; 4 rotaciones × 5 posiciones) sobre los modelos de EXP-043 | EXP-043 | — | — | `ensembles/EXP-046_*` | pendiente |
-| EXP-047 | 2026-10-24 | D3-acc | Bagging: 3 CNN a 112 px con muestras bootstrap y su ensemble | EXP-043 | — | — | `EXP-047_bag_cnn112*` | pendiente |
+| **EXP-046** | 2026-10-24 | D3-acc | **TTA (4 rotaciones; 4 rotaciones × 5 posiciones) sobre los modelos de EXP-043** | EXP-043 | **0,808** (1 modelo, 20 vistas) / **0,812** (ensemble de 3 + 20 vistas) | 0,819 / 0,822 | `ensembles/EXP-046_*` | ejecutado (confirmado) |
+| EXP-047 | 2026-10-24 | D3-acc | Bagging: 3 CNN a 112 px con muestras bootstrap y su ensemble | EXP-043 | 0,776 (miembro) / 0,789 (ensemble) | 0,776 / 0,790 | `EXP-047_bag_cnn112*` | ejecutado (refutado) |
 
 ---
 
@@ -961,11 +961,35 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Fecha:** 2026-10-24 · **Base:** `EXP-043_cnn112` (los 3 modelos guardados, sin reentrenar) · **Estado:** pendiente
 - **Hipótesis:** promediar la predicción sobre transformaciones que no cambian la clase reduce su varianza [R40, §4.1]. A diferencia de la ffNN (EXP-026), esta CNN se entrenó con rotaciones y desplazamientos, así que las vistas transformadas son imágenes que ya conoce. Se espera +0,5 pp o más de val accuracy.
 - **Cambio:** solo la predicción. (a) 4 rotaciones de 90°; (b) 4 rotaciones × 5 posiciones (desplazamientos de 4 px, dentro de los ±7 px del entrenamiento). Cada semilla por separado (comparación pareada con su accuracy sin TTA) y el ensemble de las 3 semillas sin y con TTA. Este último es la referencia de EXP-047.
+- **Resultados** (trabajo `1345025`, L40S de `debug-gpu`, 10 min; `experiments/ensembles/EXP-046_*.json`). Cada modelo cargado reproduce exactamente su fila de `experiments.csv`.
+
+| val acc (mean recall) | Semilla 1 | Semilla 2 | Semilla 3 | Media | Δ media |
+|---|---|---|---|---|---|
+| Sin TTA (EXP-043) | 0,797 (0,799) | 0,800 (0,803) | 0,800 (0,811) | 0,799 | — |
+| 4 rotaciones | 0,802 (0,813) | 0,804 (0,814) | 0,814 (0,822) | 0,807 | +0,8 pp (+0,5 / +0,5 / +1,5) |
+| 4 rot. × 5 posiciones | 0,806 (0,817) | 0,805 (0,816) | 0,814 (0,824) | **0,808** | **+1,0 pp** (+0,9 / +0,5 / +1,4) |
+| Ensemble de las 3 semillas | — | — | — | 0,808 (0,808) | +0,9 pp |
+| Ensemble + 4 rotaciones | — | — | — | 0,811 (0,820) | +1,2 pp |
+| Ensemble + 20 vistas | — | — | — | **0,812** (0,822) | **+1,4 pp** |
+
+- **Conclusión:**
+  - **Se confirma la hipótesis.** El TTA mejora la accuracy en las 3 semillas con los dos modos, y con 20 vistas cumple el criterio de éxito (≥ +0,5 pp en las 3). Las 20 vistas apenas mejoran a las 4 rotaciones (+0,2 pp de media).
+  - A diferencia de la ffNN (EXP-026), esta CNN se entrenó con rotaciones y desplazamientos, y la media sobre esas vistas reduce el ruido de su predicción [R40, §4.1]. El mean recall también sube (+1,4 pp con 20 vistas).
+  - **El TTA y el ensemble de semillas no se suman del todo:** cada uno aporta ~+0,9-1,0 pp y juntos +1,4. Los dos promedian sobre la misma fuente de variabilidad de la predicción.
+  - **Limitación:** la misma validación elige la época de cada modelo y mide el TTA, y se eligió el mejor de los dos modos. Es un sesgo de selección pequeño (solo 2 opciones, sin ajustar nada), pero la cifra exacta es algo optimista. En el test solo se puede comprobar con la nota del servidor.
+  - **Coste:** con 20 vistas, predecir cuesta 20 veces más; las 2 365 imágenes de test siguen tardando segundos en GPU.
 
 ### EXP-047: Bagging de la CNN propia a 112 px (IDEA-015)
 - **Fecha:** 2026-10-24 · **Base:** EXP-043 (receta y semillas 1-3) · **Estado:** pendiente
 - **Hipótesis:** el bagging reduce la varianza [R54], pero en redes profundas suele perder frente al ensemble de semillas entrenado con todo el train, porque cada miembro ve un 37 % menos de imágenes únicas [R55]. Se espera que los miembros sueltos pierdan 1-2 pp frente a EXP-043, y que el ensemble bootstrap no supere al ensemble de semillas.
 - **Cambio:** `bootstrap=True`, el único cambio (CHG-035). 3 miembros (semillas 1-3), y su ensemble sin y con TTA.
+- **Resultados** (miembros: trabajos `1345026`..`1345028`, L40S, 17-24 min; ensemble: trabajo `1345035`, `experiments/ensembles/EXP-047_*.json`):
+  - **Miembros por separado:** val acc 0,781 / 0,775 / 0,771 (**0,776 ± 0,005**), frente a 0,797 / 0,800 / 0,800 de EXP-043 con la misma semilla: **−1,6 / −2,4 / −2,9 pp**. Mean recall 0,776; brecha train-val 6,1 pp (medida sobre el train completo).
+  - **Ensemble de los 3:** **0,789** (mean recall 0,790), frente a 0,808 del ensemble de semillas con todo el train (EXP-046): **−1,9 pp**. Con TTA: 0,796 (4 rotaciones) y 0,793 (20 vistas), frente a 0,811 y 0,812.
+- **Conclusión:**
+  - **Se confirma la hipótesis: el bagging empeora.** El ensemble gana más sobre sus miembros (+1,3 pp, frente a +0,9 del de semillas), porque el bootstrap los hace más diversos. Pero los miembros pierden más (−2,3 pp de media), porque cada uno ve solo el 63 % de las imágenes, y el balance es −1,9 pp.
+  - Es lo que observaron Lakshminarayanan et al. en redes profundas [R55]: la aleatoriedad de la inicialización y del orden de los datos ya da diversidad suficiente, y quitar datos cuesta más de lo que aporta la diversidad extra. Con solo 18 746 recortes, cada imagen única cuenta.
+  - **No se adopta.** Si se quiere un ensemble, mejor el de semillas con todo el train.
 
 ## Registro de cambios (CHG)
 
@@ -1496,13 +1520,13 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **CNN:** conectividad local, compartición de pesos y equivarianza a traslaciones reducen los parámetros en órdenes de magnitud frente a la ffNN [R8 §9.2].
 - **Arquitecturas conocidas desde cero frente a transfer learning:** la transferibilidad de las features baja con la distancia entre dominios [R12]. El paso de ImageNet (fotos naturales) a imágenes aéreas es un salto de dominio grande, así que conviene comparar congelar capas frente a fine-tuning completo.
 
-### IDEA-014: Test-time augmentation sobre la CNN a 112 px (rotaciones y desplazamientos) · en prueba → EXP-046
+### IDEA-014: Test-time augmentation sobre la CNN a 112 px (rotaciones y desplazamientos) · probada → EXP-046 (confirmada: +1,0 pp)
 - **Qué:** predecir cada imagen con las 4 rotaciones de 90°, o con 4 rotaciones × 5 posiciones (centro y ±4 px), y promediar las probabilidades. Se aplica a los 3 modelos guardados de EXP-043, sin reentrenar (`tools/ensemble_eval.py`). Propuesta del usuario (2026-10-24).
 - **Por qué:** promediar la predicción sobre transformaciones que no cambian la clase reduce su varianza [R40, §4.1]. En la ffNN (EXP-026) no ayudó, pero aquella red no se entrenó con desplazamientos. La CNN de EXP-043 sí, con ±7 px, y tiene otro sesgo inductivo.
 - **Coste/riesgo:** sin entrenamiento; un trabajo de ≤ 20 min en `debug-gpu`. Multiplica por 4 o por 20 el coste de predecir.
 - **Éxito:** +≥ 0,5 pp de val accuracy en las 3 semillas (pareado, con el mismo modelo con y sin TTA).
 
-### IDEA-015: Bagging de la CNN a 112 px · en prueba → EXP-047
+### IDEA-015: Bagging de la CNN a 112 px · probada → EXP-047 (refutada: −1,9 pp frente al ensemble de semillas)
 - **Qué:** entrenar K = 3 CNN con la receta de EXP-043, cada una con una muestra bootstrap del train (N con reemplazo, ~63,2 % de imágenes únicas), y promediar sus probabilidades. Se compara con el promedio de las 3 semillas de EXP-043, entrenadas con todo el train: el único factor que cambia es el bootstrap. Propuesta del usuario (2026-10-24).
 - **Por qué:** el bagging reduce la varianza de predictores inestables [R54]. **Riesgo conocido:** en redes profundas, el ensemble de inicializaciones distintas con todos los datos suele igualar o superar al bagging, porque cada miembro del bagging ve menos ejemplos únicos [R55]. El experimento lo medirá aquí.
 - **Coste/riesgo:** 3 entrenamientos de ~20 min en L40S y una clave nueva, `bootstrap`, en `run_experiment`. El entregable pasaría a ser un ensemble.
