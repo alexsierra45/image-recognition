@@ -24,32 +24,8 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import keras  # noqa: E402
-from experiment_utils import CSV_PATH, EXP_DIR, MODELS_DIR, classification_metrics, get_data, predict_probs  # noqa: E402
+from experiment_utils import CSV_PATH, EXP_DIR, MODELS_DIR, classification_metrics, get_data, predict_probs, predict_tta  # noqa: E402
 from xview_data import CATEGORIES  # noqa: E402
-
-
-def shifted(xs, dy, dx):
-    """xs translated by (dy, dx) pixels with reflection at the border, as the 'shiftK' training augmentation."""
-    if dy == dx == 0:
-        return xs
-    s = max(abs(dy), abs(dx))
-    h, w = xs.shape[1:3]
-    pad = np.pad(xs, ((0, 0), (s, s), (s, s), (0, 0)), mode='reflect')
-    return pad[:, s + dy:s + dy + h, s + dx:s + dx + w]
-
-
-def predict_tta(model, x, idx, tta):
-    if not tta:
-        return predict_probs(model, x, idx)
-    xs = np.asarray(x[idx], dtype=np.float32)
-    if tta == 'rot90':
-        offsets = [(0, 0)]
-    else:
-        assert tta.startswith('rot90_shift'), tta
-        k = int(tta[len('rot90_shift'):])
-        offsets = [(0, 0), (k, 0), (-k, 0), (0, k), (0, -k)]
-    views = [shifted(np.rot90(xs, r, axes=(1, 2)), dy, dx) for r in range(4) for dy, dx in offsets]
-    return np.mean([model.predict(v, batch_size=256, verbose=0) for v in views], 0)
 
 
 def main(ens_id, runs, tta=None, with_train=True):

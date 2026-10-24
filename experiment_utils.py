@@ -237,6 +237,32 @@ def predict_probs(model, x, idx, batch_size=256):
     return np.concatenate(out)
 
 
+def shifted(xs, dy, dx):
+    """xs translated by (dy, dx) pixels with reflection at the border, as the 'shiftK' training augmentation."""
+    if dy == dx == 0:
+        return xs
+    s = max(abs(dy), abs(dx))
+    h, w = xs.shape[1:3]
+    pad = np.pad(xs, ((0, 0), (s, s), (s, s), (0, 0)), mode='reflect')
+    return pad[:, s + dy:s + dy + h, s + dx:s + dx + w]
+
+
+def predict_tta(model, x, idx, tta, batch_size=256):
+    """Test-time augmentation (EXP-026, EXP-046): mean softmax over 'rot90' (4 rotations) or 'rot90_shiftK'
+    (4 rotations x 5 positions: the centre and shifts of K px in each axis); tta=None is predict_probs."""
+    if not tta:
+        return predict_probs(model, x, idx, batch_size)
+    xs = np.asarray(x[idx], dtype=np.float32)
+    if tta == 'rot90':
+        offsets = [(0, 0)]
+    else:
+        assert tta.startswith('rot90_shift'), tta
+        k = int(tta[len('rot90_shift'):])
+        offsets = [(0, 0), (k, 0), (-k, 0), (0, k), (0, -k)]
+    views = [shifted(np.rot90(xs, r, axes=(1, 2)), dy, dx) for r in range(4) for dy, dx in offsets]
+    return np.mean([model.predict(v, batch_size=batch_size, verbose=0) for v in views], 0)
+
+
 def inactive_units(model, x, idx):
     """Fraction of units of the first hidden Dense layer whose pre-activation is <= 0 for every validation image
     (for ReLU: dead units, which get no gradient). None if the model has no hidden layer."""

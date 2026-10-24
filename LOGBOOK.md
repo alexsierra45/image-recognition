@@ -1375,6 +1375,17 @@ Resuelve ISS-016. `experiment_utils.csv_lock()` crea `experiments.csv.lock` con 
 - **`experiment_utils`:** clave nueva `bootstrap` (False por defecto). Si es True, `run_experiment` entrena con N índices de train tomados con reemplazo, con un generador propio (`default_rng([seed, 2])`) para no alterar la secuencia aleatoria del resto del run. La métrica final de train se calcula ahora siempre sobre el train completo (`data['train']`), y no sobre los índices de entrenamiento. Sin bootstrap son los mismos, así que los runs anteriores no cambian; con bootstrap, así la brecha train-val es comparable. Verificado: las muestras de las semillas 1-3 tienen 63,1 / 63,4 / 63,7 % de imágenes únicas (lo esperado, 1 − 1/e = 63,2 %) y ninguna toca validación.
 - **`sweep.py`:** `d3acc_bag` (`_s1`..`_s3`) lanza EXP-047. `eval_tta_cnn112` lanza EXP-046 y `eval_bag_cnn112` evalúa el ensemble de EXP-047. Comprobado contra `experiments.csv`: EXP-047 solo cambia `bootstrap` respecto a `EXP-043_cnn112`.
 
+### CHG-036: El notebook predice con test-time augmentation (EXP-046) (2026-10-24)
+Decisión del usuario, opción (a): un solo modelo con TTA, sin pasar a un ensemble.
+- **`experiment_utils`:** `shifted` y `predict_tta` (CHG-035) pasan de `tools/ensemble_eval.py` a `experiment_utils`, para que el notebook las use. `ensemble_eval` las importa de ahí, sin cambiar su comportamiento: comprobado con un modelo de prueba.
+- **`xview_recognition.ipynb`:**
+  - La predicción de validación (celda 23) y la de test (celda 32) usan `predict_tta(..., 'rot90_shift4')`: la media de 4 rotaciones × 5 posiciones.
+  - El markdown de "Validation" lo explica.
+  - `EXP_ID = 'EXP-046'` (modelo de EXP-043 + TTA), y `config.json` guarda `tta`.
+  - Nueva fila 3-4 en la tabla de progreso: 0,819 ± 0,004 / 0,808 ± 0,005, las medias de las 3 semillas en `ensembles/EXP-046_rot90_shift4_*`.
+  - El entrenamiento no cambia.
+- **Pendiente:** ejecutarlo por SLURM. Con la semilla 1 debe dar la misma época (63) y val acc 0,8059 (`EXP-046_rot90_shift4_EXP-043_cnn112`).
+
 ---
 
 ## Incidencias (ISS)
@@ -1447,6 +1458,10 @@ EXP-021 cambió las paciencias de EarlyStopping (15 → 25) y de ReduceLROnPlate
 ### ISS-017: Faltaba `jinja2` en el `.venv` de Magerit · resuelta (→ `requirements.txt`)
 - **Fecha:** 2026-10-24. La celda de la tabla de progreso usa `progress.style.hide(axis='index')`, y el `.style` de pandas necesita `jinja2`, que es una dependencia opcional de pandas. En WSL estaba instalado como dependencia de otro paquete; en el `.venv` de CHG-029 no. Por eso el notebook falló en esa celda: `AttributeError: The '.style' accessor requires jinja2` (trabajo `1344939`).
 - **Resolución:** `jinja2==3.1.6` se instala en el `.venv` y se fija en `requirements.txt`. La celda que fallaba se ejecuta bien en el nodo de acceso (solo pandas). Ahora `requirements.txt` recoge todo lo que necesita el notebook.
+
+### ISS-018: El diff de notebooks fallaba fuera del `.venv` · resuelta (→ `tools/setup.sh`)
+- **Fecha:** 2026-10-24. `tools/setup.sh` configuraba `diff.ipynb.textconv` como `python tools/nb_textconv.py`. En Magerit no hay `python` fuera del `.venv`, y el `python3` del sistema es 3.6, donde `nb_textconv.py` falla (`sys.stdout.reconfigure` no existe). Así, `git diff` de un `.ipynb` daba "unable to read files to diff" si no se activaba antes el entorno.
+- **Resolución:** `setup.sh` usa `.venv/bin/python` si existe. Comprobado con `env -i PATH=/usr/bin:/bin git diff xview_recognition.ipynb`.
 
 ---
 
