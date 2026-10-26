@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **Con TTA (EXP-046): CNN propia a 112 px, 1 modelo + 20 vistas, 0,808; ensemble de 3 semillas + 20 vistas, 0,812 / 0,822.** Sin TTA: Con criterio de accuracy: **0,805 ± 0,003** / 0,809 (EXP-045, VGG16-BN); CNN propia 0,799 ± 0,002 / 0,805 (EXP-043). Con el criterio anterior de recall: InceptionV3 0,795 / 0,825 (EXP-039). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **EXP-046/EXP-047 (2026-10-24):** el TTA mejora (+1,0 pp con un modelo) y el bagging no (−1,9 pp); falta que el usuario decida si el notebook predice con TTA. **Comparación de la entrega 3 cerrada con criterio de accuracy** (EXP-040..EXP-045): las arquitecturas conocidas no superan a la CNN propia a 112 px por encima del ruido. El notebook entrena la CNN propia a 112 px y reproduce EXP-043 exactamente (CHG-034). Siguiente: actualizar los documentos de la entrega 3 (DEC-019). Entrega 4: transfer learning con VGG16 (sin BN: no hay pesos de ImageNet para VGG16-BN), ResNet50 e InceptionV3 |
+| Próximo paso | **EXP-046/EXP-047 (2026-10-24):** el TTA mejora (+1,0 pp con un modelo) y el bagging no (−1,9 pp); el notebook predice con TTA, un modelo y 20 vistas: val acc 0,806 con la semilla 1 (CHG-036). **Comparación de la entrega 3 cerrada con criterio de accuracy** (EXP-040..EXP-045): las arquitecturas conocidas no superan a la CNN propia a 112 px por encima del ruido. El notebook entrena la CNN propia a 112 px y reproduce EXP-043 exactamente (CHG-034). Siguiente: actualizar los documentos de la entrega 3 (DEC-019). Entrega 4: transfer learning con VGG16 (sin BN: no hay pesos de ImageNet para VGG16-BN), ResNet50 e InceptionV3 |
 
 ## Índice de experimentos
 
@@ -1384,7 +1384,11 @@ Decisión del usuario, opción (a): un solo modelo con TTA, sin pasar a un ensem
   - `EXP_ID = 'EXP-046'` (modelo de EXP-043 + TTA), y `config.json` guarda `tta`.
   - Nueva fila 3-4 en la tabla de progreso: 0,819 ± 0,004 / 0,808 ± 0,005, las medias de las 3 semillas en `ensembles/EXP-046_rot90_shift4_*`.
   - El entrenamiento no cambia.
-- **Pendiente:** ejecutarlo por SLURM. Con la semilla 1 debe dar la misma época (63) y val acc 0,8059 (`EXP-046_rot90_shift4_EXP-043_cnn112`).
+- **Ejecutado** (trabajo `1349166`, L40S, `experiments/logs/EXP-046_nb-1349166.out`, run `EXP-046_20261026-174926`):
+  - Sin errores. El entrenamiento es el de EXP-043: mejor época 63 de 88, con val acc sin TTA de 0,7968 en el log de `fit`.
+  - **Con TTA, val acc 0,8059, mean recall 0,8170, mean precision 0,8347 y min recall 0,430.** Es exactamente lo que dio `EXP-046_rot90_shift4_EXP-043_cnn112`.
+  - La predicción con 20 vistas tarda 14 s en validación y 17 s en test.
+  - `prediction.json` (no versionado) tiene las 2 365 predicciones de test, hechas con TTA.
 
 ---
 

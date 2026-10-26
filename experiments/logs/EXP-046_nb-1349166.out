@@ -1,0 +1,76 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n8.hpc.lan job=1349166 gres=3 commit=1b3a8f9 start=2026-10-26T17:49:02+00:00
+cmd: python tools/run_notebook.py xview_recognition.ipynb --python .venv/bin/python
+name, memory.total [MiB], driver_version
+NVIDIA L40S, 46068 MiB, 545.23.08
+17:49:03 START /media/beegfs/home_nuevo/y404/y404034/image-recognition/xview_recognition.ipynb (34 cells) kernel=.venv/bin/python progress=/tmp/run_notebook_3fwfyl57/xview_recognition.running.ipynb
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+17:49:04 cell 1 start: import tensorflow as tf
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793036948.472662  336098 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1793036949.446604  336098 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI AVX512_BF16 FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793036955.822063  336098 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+17:49:22 cell 1 done in 18s
+17:49:22 cell 2 start: import uuid
+17:49:22 cell 2 done in 0s
+17:49:22 cell 3 start: categories = {0: 'Cargo plane', 1: 'Small car', 2: 'Bus', 3: 'Truck', 
+17:49:22 cell 3 done in 0s
+17:49:22 cell 4 start: import warnings
+17:49:23 cell 4 done in 1s
+17:49:23 cell 6 start: import json
+17:49:23 cell 6 done in 0s
+17:49:23 cell 7 start: import numpy as np
+17:49:23 cell 7 done in 0s
+17:49:23 cell 9 start: from sklearn.model_selection import train_test_split
+17:49:23 cell 9 done in 0s
+17:49:23 cell 10 start: from xview_data import load_cache
+17:49:23 cell 10 done in 0s
+17:49:23 cell 12 start: # Load architecture
+I0000 00:00:1793036963.775123  336098 gpu_device.cc:2043] Created device /job:localhost/replica:0/task:0/device:GPU:0 with 43626 MB memory:  -> device: 0, name: NVIDIA L40S, pci bus id: 0000:e1:00.0, compute capability: 8.9
+17:49:26 cell 12 done in 2s
+17:49:26 cell 13 start: from keras.optimizers import Adam
+17:49:26 cell 13 done in 0s
+17:49:26 cell 14 start: import os
+17:49:26 cell 14 done in 0s
+17:49:26 cell 16 start: from keras.callbacks import TerminateOnNaN, EarlyStopping, ReduceLROnP
+17:49:26 cell 16 done in 0s
+17:49:26 cell 18 start: from experiment_utils import CachedSequence
+17:49:26 cell 18 done in 0s
+17:49:26 cell 19 start: batch_size = 64
+17:49:26 cell 19 done in 0s
+17:49:26 cell 20 start: import numpy as np
+I0000 00:00:1793036966.573911  336098 generator_dataset_op.cc:213] Memory patch applied: M_TRIM_THRESHOLD=128 kb was set.
+I0000 00:00:1793036971.742172  336177 cuda_dnn.cc:461] Loaded cuDNN version 92700
+Could not load symbol cuStreamGetGreenCtx. Error: /lib64/libcuda.so.1: undefined symbol: cuStreamGetGreenCtx
+18:09:16 cell 20 done in 1191s
+18:09:16 cell 22 start: import matplotlib.pyplot as plt
+18:09:16 cell 22 done in 0s
+18:09:16 cell 23 start: import numpy as np
+E0000 00:00:1793038161.217486  336098 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1793038166.505084  336098 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+18:09:30 cell 23 done in 14s
+18:09:30 cell 24 start: from sklearn.metrics import confusion_matrix
+18:09:33 cell 24 done in 3s
+18:09:33 cell 25 start: import numpy as np
+18:09:33 cell 25 done in 0s
+18:09:33 cell 26 start: import csv
+18:09:33 cell 26 done in 0s
+18:09:33 cell 28 start: import pandas as pd
+18:09:33 cell 28 done in 0s
+18:09:33 cell 29 start: import pandas as pd
+18:09:33 cell 29 done in 0s
+18:09:33 cell 31 start: import os
+18:09:34 cell 31 done in 0s
+18:09:34 cell 32 start: import numpy as np
+E0000 00:00:1793038180.986948  336098 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+E0000 00:00:1793038186.380719  336098 node_def_util.cc:682] NodeDef mentions attribute use_unbounded_threadpool which is not in the op definition: Op<name=MapDataset; signature=input_dataset:variant, other_arguments: -> handle:variant; attr=f:func; attr=Targuments:list(type),min=0; attr=output_types:list(type),min=1; attr=output_shapes:list(shape),min=1; attr=use_inter_op_parallelism:bool,default=true; attr=preserve_cardinality:bool,default=false; attr=force_synchronous:bool,default=false; attr=metadata:string,default=""> This may be expected if your graph generating binary is newer  than this binary. Unknown attributes will be ignored. NodeDef: {{node ParallelMapDatasetV2/_14}}
+18:09:51 cell 32 done in 17s
+18:09:51 cell 33 start: with open("prediction.json", "w") as outfile:
+18:09:51 cell 33 done in 0s
+18:09:54 DONE: outputs written to /media/beegfs/home_nuevo/y404/y404034/image-recognition/xview_recognition.ipynb
+end=2026-10-26T18:09:54+00:00 exit=0
