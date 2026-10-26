@@ -1389,6 +1389,7 @@ Decisión del usuario, opción (a): un solo modelo con TTA, sin pasar a un ensem
   - **Con TTA, val acc 0,8059, mean recall 0,8170, mean precision 0,8347 y min recall 0,430.** Es exactamente lo que dio `EXP-046_rot90_shift4_EXP-043_cnn112`.
   - La predicción con 20 vistas tarda 14 s en validación y 17 s en test.
   - `prediction.json` (no versionado) tiene las 2 365 predicciones de test, hechas con TTA.
+  - `prediction.zip`, para subir a la competición, contiene solo ese `prediction.json`: 2 365 imágenes con ids únicos y las 13 categorías válidas, comprobado. Tampoco se versiona: se añade a `.gitignore`.
 
 ---
 

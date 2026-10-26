@@ -5,6 +5,7 @@ xview_recognition
 *.keras
 *.h5
 prediction.json
+prediction.zip
 
 # Documentación con copyright: se queda en local (Claude la lee igual)
 references/*.pdf
