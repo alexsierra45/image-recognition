@@ -7,6 +7,7 @@ Runs whose id is already in experiments.csv are skipped (resume after an interru
 import os
 import sys
 
+import numpy as np
 import pandas as pd
 
 from experiment_utils import CSV_PATH, DEFAULT_CFG, run_experiment
@@ -784,6 +785,57 @@ def eval_bag_cnn112():
     ee.main('EXP-047_ens_bag', runs)
     for tta in ('rot90', 'rot90_shift4'):
         ee.main('EXP-047_ens_bag_%s' % tta, runs, tta, with_train=False)
+
+
+HETERO = ['EXP-043_cnn112', 'EXP-045_vgg16_bn', 'EXP-044_resnet50', 'EXP-044_inception_v3']   # the 4 architectures at 112 px
+
+
+def eval_hetero_ensemble():
+    # EXP-048 (IDEA-016): ensemble of the 12 models at 112 px (4 architectures x 3 seeds) with TTA rot90_shift4. Each
+    # model predicts validation and test once, without and with TTA, and its probabilities are cached in
+    # experiments/ensembles/EXP-048_probs/<run>.npz (resumable). Only validation metrics are computed (DEC-020): the test
+    # probabilities are kept, unread, for the submission if the pre-registered candidate wins.
+    # Candidate fixed before running: the 12 models, equal weights, TTA. Per-architecture and leave-one-architecture-out
+    # ensembles are diagnostics, not a choice.
+    import json
+    import keras
+    from experiment_utils import EXP_DIR, MODELS_DIR, classification_metrics, get_data, predict_tta
+    from xview_data import load_cache
+    data = get_data(112, True)
+    x, y, va = data['x'], data['y'], data['valid']
+    x_test = load_cache('test', 112)
+    out_dir = os.path.join(EXP_DIR, 'ensembles', 'EXP-048_probs')
+    os.makedirs(out_dir, exist_ok=True)
+    runs = {arch: [seeded(arch, s) for s in SEEDS] for arch in HETERO}
+    for r in sum(runs.values(), []):
+        path = os.path.join(out_dir, r + '.npz')
+        if os.path.exists(path):
+            print('cached', r, flush=True)
+            continue
+        model = keras.models.load_model(os.path.join(MODELS_DIR, r + '.keras'))
+        probs = {'val_plain': predict_tta(model, x, va, None), 'val_tta': predict_tta(model, x, va, 'rot90_shift4'),
+                 'test_plain': predict_tta(model, x_test, np.arange(len(x_test)), None),
+                 'test_tta': predict_tta(model, x_test, np.arange(len(x_test)), 'rot90_shift4')}
+        np.savez(path, **probs)
+        print('%-28s val acc %.4f -> %.4f with TTA' % (r, classification_metrics(y[va], probs['val_plain'])['acc'],
+                                                      classification_metrics(y[va], probs['val_tta'])['acc']), flush=True)
+        keras.backend.clear_session()
+    val = {r: dict(np.load(os.path.join(out_dir, r + '.npz'))) for r in sum(runs.values(), [])}
+
+    def metrics(members, key):
+        m = classification_metrics(y[va], np.mean([val[r][key] for r in members], 0))
+        return {'acc': m['acc'], 'mean_recall': m['mean_recall'], 'min_recall': m['min_recall'], 'members': members}
+    res = {'candidate': {k: metrics(sum(runs.values(), []), k) for k in ('val_plain', 'val_tta')}, 'diagnostic': {}}
+    for arch, members in runs.items():
+        res['diagnostic']['only_' + arch] = {k: metrics(members, k) for k in ('val_plain', 'val_tta')}
+        rest = [r for a, m in runs.items() if a != arch for r in m]
+        res['diagnostic']['without_' + arch] = {k: metrics(rest, k) for k in ('val_plain', 'val_tta')}
+    with open(os.path.join(EXP_DIR, 'ensembles', 'EXP-048.json'), 'w') as ofs:
+        json.dump(res, ofs, indent=1)
+    print('CANDIDATE 12 models: val acc %.4f (no TTA) / %.4f (TTA)' % (res['candidate']['val_plain']['acc'],
+                                                                  res['candidate']['val_tta']['acc']), flush=True)
+    for k, v in res['diagnostic'].items():
+        print('  %-34s %.4f / %.4f' % (k, v['val_plain']['acc'], v['val_tta']['acc']), flush=True)
 
 
 def magerit_ref():

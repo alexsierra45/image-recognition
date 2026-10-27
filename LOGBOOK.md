@@ -81,6 +81,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | **EXP-045** | 2026-10-23 | D3-acc | **VGG16 con BN después de cada convolución (plan B, ISS-014)** | EXP-044_vgg16 | **0,805 ± 0,003** | 0,809 | `EXP-045_vgg16_bn*` | ejecutado (0 colapsos) |
 | **EXP-046** | 2026-10-24 | D3-acc | **TTA (4 rotaciones; 4 rotaciones × 5 posiciones) sobre los modelos de EXP-043** | EXP-043 | **0,808** (1 modelo, 20 vistas) / **0,812** (ensemble de 3 + 20 vistas) | 0,819 / 0,822 | `ensembles/EXP-046_*` | ejecutado (confirmado) |
 | EXP-047 | 2026-10-24 | D3-acc | Bagging: 3 CNN a 112 px con muestras bootstrap y su ensemble | EXP-043 | 0,776 (miembro) / 0,789 (ensemble) | 0,776 / 0,790 | `EXP-047_bag_cnn112*` | ejecutado (refutado) |
+| EXP-048 | 2026-10-27 | D3-acc | Ensemble heterogéneo de 12 modelos (4 arquitecturas × 3 semillas) con TTA | EXP-046 (ensemble de 3 CNN + TTA) | — | — | `ensembles/EXP-048*` | pendiente |
 
 ---
 
@@ -991,6 +992,13 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - Es lo que observaron Lakshminarayanan et al. en redes profundas [R55]: la aleatoriedad de la inicialización y del orden de los datos ya da diversidad suficiente, y quitar datos cuesta más de lo que aporta la diversidad extra. Con solo 18 746 recortes, cada imagen única cuenta.
   - **No se adopta.** Si se quiere un ensemble, mejor el de semillas con todo el train.
 
+### EXP-048: Ensemble heterogéneo de los 12 modelos de 112 px con TTA (IDEA-016)
+- **Fecha:** 2026-10-27 · **Base:** ensemble de 3 CNN con TTA (`EXP-046_ens_rot90_shift4_EXP-043`, val acc 0,812) · **Estado:** pendiente
+- **Hipótesis:** arquitecturas distintas fallan en sitios distintos, así que su promedio reduce más la varianza que el de semillas de la misma arquitectura [R8, §7.11; R55]. Se espera superar 0,812.
+- **Cambio:** los miembros del ensemble: los 12 modelos (3 semillas × CNN propia, VGG16-BN, ResNet50, InceptionV3) en lugar de las 3 CNN. Pesos iguales y TTA `rot90_shift4`, como la base.
+- **Candidato fijado antes de ejecutar (DEC-020):** los 12 modelos con pesos iguales. Los ensembles de una sola arquitectura y los que quitan una arquitectura son solo diagnóstico. **Éxito:** val acc del candidato > 0,812.
+- **Protocolo:** solo se calculan métricas en validación. Las probabilidades de test se guardan sin leerlas (`experiments/ensembles/EXP-048_probs/`), por si el candidato gana y hay que generar el envío.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1389,7 +1397,14 @@ Decisión del usuario, opción (a): un solo modelo con TTA, sin pasar a un ensem
   - **Con TTA, val acc 0,8059, mean recall 0,8170, mean precision 0,8347 y min recall 0,430.** Es exactamente lo que dio `EXP-046_rot90_shift4_EXP-043_cnn112`.
   - La predicción con 20 vistas tarda 14 s en validación y 17 s en test.
   - `prediction.json` (no versionado) tiene las 2 365 predicciones de test, hechas con TTA.
+  - **Nota del challenge con este envío** (dato del usuario, 2026-10-27): **test accuracy 78,65 %**, precision 78,29 %, recall 76,73 %, frente a 80,59 / 83,47 / 81,70 en validación. El primero del challenge tiene 82,16 / 82,72 / 80,14. La diferencia de ~2 pp entre validación y test es mayor que el error típico de cada medida (~0,9 pp con ~2 000 imágenes). Causas probables: el sesgo de selección sobre una validación muy reutilizada y, como hipótesis, otra distribución de clases en el test (DEC-020; no se usa para decidir).
   - `prediction.zip`, para subir a la competición, contiene solo ese `prediction.json`: 2 365 imágenes con ids únicos y las 13 categorías válidas, comprobado. Tampoco se versiona: se añade a `.gitignore`.
+
+### CHG-037: Evaluación del ensemble heterogéneo en `sweep.py` (2026-10-27)
+`sweep.eval_hetero_ensemble` (EXP-048):
+- Cada uno de los 12 modelos predice validación y test una sola vez, sin y con TTA. Sus probabilidades se guardan en `experiments/ensembles/EXP-048_probs/<run>.npz`, y si un `.npz` ya existe se salta: un trabajo cortado por tiempo se puede relanzar.
+- Después calcula, solo en validación, el candidato (12 modelos) y los diagnósticos (cada arquitectura sola, y el ensemble sin cada arquitectura). Escribe `experiments/ensembles/EXP-048.json`.
+- Usa `predict_tta` de `experiment_utils` (CHG-036).
 
 ---
 
@@ -1552,6 +1567,31 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Coste/riesgo:** 3 entrenamientos de ~20 min en L40S y una clave nueva, `bootstrap`, en `run_experiment`. El entregable pasaría a ser un ensemble.
 - **Éxito:** que el ensemble bootstrap supere en val accuracy al ensemble de semillas con todos los datos.
 
+### IDEA-016: Ensemble heterogéneo de los 12 modelos de 112 px con TTA · en prueba → EXP-048
+- **Qué:** media de las probabilidades, con TTA `rot90_shift4`, de los 12 modelos ya entrenados: 3 semillas × (CNN propia EXP-043, VGG16-BN EXP-045, ResNet50 y InceptionV3 EXP-044). Sin entrenar.
+- **Por qué:** arquitecturas distintas tienen sesgos distintos y sus errores están menos correlacionados que los de semillas de una misma arquitectura. El promedio reduce más la varianza [R8, §7.11; R55].
+- **Coste/riesgo:** sin entrenamiento; la predicción cuesta 12 × 20 vistas por imagen. **Candidato fijado antes de ejecutar (DEC-020):** los 12 modelos con pesos iguales, frente al ensemble de 3 CNN con TTA (0,812). Los ensembles por arquitectura y los que quitan una arquitectura se calculan solo como diagnóstico, no para elegir.
+- **Éxito:** val acc del candidato > 0,812.
+
+### IDEA-017: Media móvil exponencial (EMA) de los pesos de la CNN a 112 px · prioridad media
+- **Qué:** `use_ema=True` en Adam, validando cada época con los pesos promediados. Requiere un callback que intercambie los pesos antes de `EpochMetrics`.
+- **Por qué:** con lr 1,8e-3, la val acc oscila entre 0,71 y 0,75 durante unas 50 épocas, y solo sube cuando ReduceLROnPlateau baja la lr (EXP-043). Promediar los pesos de las últimas iteraciones da un punto mejor que el último (Polyak y Juditsky, 1992; SWA, Izmailov et al., 2018).
+- **Coste/riesgo:** 3 runs × ~20 min en L40S, más un callback nuevo. **Éxito:** +0,5 pp de val acc en las 3 semillas.
+
+### IDEA-018: Schedule coseno de la lr en la CNN a 112 px · prioridad baja
+- **Qué:** decaimiento coseno con un número fijo de épocas, en lugar de ReduceLROnPlateau.
+- **Por qué:** con el plateau se pasan unas 50 épocas a lr alta y ruidosa (EXP-043). En la ffNN el schedule no ayudó (EXP-011), así que es una apuesta incierta.
+- **Coste:** 3 × ~20 min. **Éxito:** +0,5 pp.
+
+### IDEA-019: Modelo final entrenado con train + validación · prioridad media (solo para el envío final)
+- **Qué:** reentrenar el modelo o los modelos elegidos con los 18 746 recortes (+11 % de datos), con la receta y el número de épocas ya validados (sin early stopping, porque no hay validación).
+- **Por qué:** más datos reducen la varianza del estimador. Es una heurística habitual en competiciones, sin una base teórica más fuerte; su efecto no se puede medir en validación, solo en el envío final (DEC-020).
+- **Coste:** ~22 min por modelo.
+
+### IDEA-020: Corregir el cambio de distribución de clases del test con EM · descartada (DEC-020)
+- **Qué era:** estimar con EM las proporciones de clase del test a partir de las probabilidades del modelo y reajustar las predicciones (Saerens et al., 2002).
+- **Por qué se descarta:** adapta el modelo al conjunto de test, aunque sin etiquetas. Además, nace de haber mirado el test (DEC-020). La nota resultante dejaría de medir la generalización.
+
 ---
 
 ## Decisiones (DEC)
@@ -1686,6 +1726,20 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
   - InceptionV3 > ResNet50 > VGG16 (EXP-039).
 - **Limitación:** el reanálisis es aproximado. EarlyStopping y ReduceLROnPlateau siguieron al recall, así que con `val_accuracy` un run podría parar en otra época o bajar la lr en otro momento. Por eso se reentrena desde la última base sin tratamiento: EXP-040 (solo cambia el monitor) y EXP-041/EXP-042 sobre ella.
 - **Alternativas descartadas:** reentrenar todo el plan (~50 h de GPU, cuando el reanálisis dice que casi nada cambia), y usar accuracy solo a partir de ahora (mezclaría criterios en la comparación final).
+
+### DEC-020: El test del challenge no se usa para tomar decisiones (2026-10-27)
+- **Qué se decide:** todas las decisiones (modelo, ensemble, TTA, hiperparámetros, combinación final) se toman **solo con la validación**. El test solo se usa para el envío final, y su nota se toma como medida, no como criterio. Se queda fuera:
+  - mirar imágenes o predicciones de test para elegir algo;
+  - adaptar el modelo al test aunque sea sin etiquetas (por ejemplo, reestimar las proporciones de clase del test con EM, Saerens et al. 2002);
+  - enviar varias variantes y quedarse con la que mejor puntúe, que es sobreajustarse al leaderboard (Blum y Hardt, 2015).
+- **Por qué:** el usuario lo señaló al proponerse lo anterior. Si la información del test guía decisiones, su nota deja de ser una estimación independiente de la generalización y sale optimista. Es el mismo motivo por el que la validación decide la época y no el train [R8, §5.3].
+- **Lo que ya se hizo (2026-10-27), registrado por transparencia:**
+  - Para explicar la diferencia entre validación y test, se comparó la distribución de clases predicha en test con la de validación. En test se predicen 2,6 veces más Motorboat y 0,4 veces Shipping container.
+  - Se miraron 24 imágenes de test predichas como Motorboat; parecen barcos en su mayoría.
+  - El brillo medio del test es más bajo (50 frente a 56).
+  - De ahí sale la hipótesis de que **el test tenga otra distribución de clases**, pero **no se usa para ninguna decisión**. La corrección con EM que se propuso a partir de ella queda descartada (IDEA-020).
+- **Consecuencia sobre la validación:** también está gastada. Muchas decisiones se han tomado sobre los mismos 1 875 recortes, así que sus cifras son optimistas. Para una estimación limpia haría falta un hold-out nuevo sacado del train o validación cruzada, y eso obliga a reentrenar. Queda para la entrega final. Para limitar el sesgo de selección, cada experimento de ensemble fija **antes de ejecutarse** cuál es su candidato, en lugar de quedarse con la mejor de muchas combinaciones.
+- **Alternativas descartadas:** seguir usando el diagnóstico del test, por el sesgo; prescindir de él para siempre, cuando la nota final sí hace falta como medida.
 
 ---
 
