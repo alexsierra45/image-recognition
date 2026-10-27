@@ -22,10 +22,10 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor experimento | Con criterio de accuracy (DEC-019), a 112 px empatan dentro del ruido VGG16-BN (**EXP-045**, 0,805), InceptionV3 (0,803), ResNet50 (0,800) y la **CNN propia a 112 px (EXP-043, 0,799 ± 0,002, con 5 veces menos parámetros)**. CNN propia a 32 px: EXP-042_shift2 (0,790). Receta común: sin tratamiento del desbalance, rotaciones + desplazamientos, monitor `val_accuracy`. Mejor ffNN: EXP-018 (etiqueta `ffnn-full-plan`) |
 | Entrega 2 (DEC-009) | Regularización; modelo `EXP-021_final` (BN + rotaciones de 90°): 0,643 ± 0,011 / 0,646 ± 0,015. **`ffNN_example.ipynb` entrena ahora este modelo** (CHG-019, run idéntico a la semilla 1). Documentos ampliados al nivel de la entrega 1 (CHG-020): paquete listo para Overleaf |
 | Entrega 1 (DEC-008) | Fases 0-5; modelo `EXP-010_bs256_sqrt_60ep` (0,616 ± 0,006 / 0,578 ± 0,007), el que entrenaba `ffNN_example.ipynb` hasta CHG-019 (versión en el commit `d557b09`). Documentos ampliados con las ediciones del usuario y la fase 4 (LeakyReLU) con figura (CHG-018) |
-| Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,18 % con el ensemble de EXP-048** (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
+| Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **EXP-049/EXP-050 (2026-10-27): los especialistas de vehículos no ayudan; el envío sigue siendo EXP-048 (test 81,18 %).** **Enviar `submissions/EXP-048/prediction.zip`** (ensemble de 12 + TTA) y anotar la nota como medida, no como criterio (DEC-020). Después: IDEA-019 (train + validación para el envío final), IDEA-017 (EMA) y los documentos de la entrega 3 |
+| Próximo paso | **EXP-051 (2026-10-27): el ensemble de 12 reentrenado con train + validación da 81,65 % en test (+0,47 pp sobre EXP-048, dentro del ruido); es el envío final (`submissions/EXP-051/prediction.zip`).** No hacer más envíos para elegir variantes (DEC-020). Después: los documentos de la entrega 3 (DEC-019, EXP-040..051) y la entrega 4 (transfer learning); IDEA-017 (EMA) queda abierta |
 
 ## Índice de experimentos
 
@@ -84,7 +84,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | **EXP-048** | 2026-10-27 | D3-acc | **Ensemble heterogéneo de 12 modelos (4 arquitecturas × 3 semillas) con TTA** | EXP-046 (ensemble de 3 CNN + TTA) | **0,825** | 0,835 | `ensembles/EXP-048*` | ejecutado (confirmado) |
 | EXP-049 | 2026-10-27 | D3-acc | Especialistas de vehículos (4 + Other), 4 arquitecturas × 3 semillas | EXP-043/044/045 | 0,748 (dentro de los vehículos, 12) frente a 0,754 del general | — | `EXP-049_spec_*` | ejecutado (refutado) |
 | EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | 0,821 (b) / 0,828 (c, CV) | — | `ensembles/EXP-050.json` | ejecutado (refutado: no significativo) |
-| EXP-051 | 2026-10-27 | D3-acc | Los 12 modelos de EXP-048 reentrenados con train + validación (épocas y lr fijadas por su run) | EXP-048 | sin validación (DEC-020) | — | `EXP-051_full_*` | completado; test pendiente |
+| EXP-051 | 2026-10-27 | D3-acc | Los 12 modelos de EXP-048 reentrenados con train + validación (épocas y lr fijadas por su run) | EXP-048 | sin validación (DEC-020) | — | `EXP-051_full_*` | test 81,65 % (+0,47 pp; envío final) |
 
 ---
 
@@ -1071,11 +1071,14 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **No se adopta.** El envío sigue siendo el de EXP-048. Un general de 10 clases reentrenado (opción de IDEA-022) tampoco se justifica, porque la versión sin reentrenar, (b), ya empeora.
 
 ### EXP-051: Los 12 modelos de EXP-048 reentrenados con train + validación (IDEA-019)
-- **Fecha:** 2026-10-27 · **Base:** EXP-048 (ensemble de 12 + TTA; test 81,18 %) · **Estado:** completado, envío preparado; nota del challenge pendiente (trabajos 1350433-1350435 `full_s1..s3`, L40S, 3 h; 1350436 `EXP-051_submit` en debug-gpu con `afterok` sobre los tres)
+- **Fecha:** 2026-10-27 · **Base:** EXP-048 (ensemble de 12 + TTA; test 81,18 %) · **Estado:** completado; test 81,65 % (envío final) (trabajos 1350433-1350435 `full_s1..s3`, L40S, 3 h; 1350436 `EXP-051_submit` en debug-gpu con `afterok` sobre los tres)
 - **Ejecución (2026-10-27):** los 4 trabajos COMPLETED, exit 0. `full_s1` 1 h 36 min, `full_s2` 1 h 47 min, `full_s3` 1 h 28 min (L40S; `full_s3` esperó GPU y empezó a las 20:56), `EXP-051_submit` 6 min (A100). Los 12 modelos llegaron a su número de épocas fijado. El log de `submit_full` predice los 12 y escribe `submissions/EXP-051/prediction.zip` (`prediction.json` con 2 365 anotaciones, mismas claves que el `prediction.json` del notebook) y `experiments/ensembles/EXP-051_test_probs.npz`. Las métricas de "val" de los logs son sobre imágenes de entrenamiento y no se usan.
 - **Hipótesis:** un 11 % más de imágenes (18 746 frente a 16 871) reduce la varianza de cada modelo y sube unas décimas la accuracy en test. Es una heurística habitual en competiciones; con este tamaño de datos, la curva de aprendizaje no está saturada (EXP-047: quitar un 37 % de imágenes únicas costó −2,3 pp).
 - **Cambio:** solo los datos de entrenamiento y la forma de parar. Cada modelo usa la configuración exacta de su run de referencia (de `experiments.csv`), entrena con train + validación hasta la mejor época de ese run y repite sus bajadas de lr en las mismas épocas (verificado: lr idéntica época a época en los 12). Sin EarlyStopping ni ReduceLROnPlateau; se guarda el modelo final. La predicción es igual que en EXP-048: media de los 12 con TTA `rot90_shift4`.
 - **Protocolo (DEC-020):** no queda validación, así que sus métricas en `experiments.csv` son sobre imágenes vistas y no miden nada. La **única medida** será la nota del challenge, con un solo envío. Si baja respecto a EXP-048, se vuelve a EXP-048 sin probar más variantes en el leaderboard.
+- **Resultado** (nota del challenge, dato del usuario, 2026-10-27; un solo envío): **test accuracy 81,65 %**, precision 81,39 %, recall 80,11 %.
+  - Frente a EXP-048: +0,47 pp de accuracy (81,18 → 81,65, unas 11 imágenes de 2 365), +2,0 de precision y +0,3 de recall. Al primero del challenge (82,16 / 82,72 / 80,14) le separan 0,5 pp de accuracy.
+  - **Lectura:** la mejora va en la dirección esperada y las tres métricas suben, pero 0,5 pp en 2 365 imágenes está dentro del ruido (sin las etiquetas del test no se puede hacer McNemar; ver regla 4 de CLAUDE.md). No demuestra que train + validación sea mejor; según el protocolo fijado antes del envío, EXP-051 pasa a ser el envío final.
 
 ## Registro de cambios (CHG)
 
@@ -1691,7 +1694,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Por qué:** con el plateau se pasan unas 50 épocas a lr alta y ruidosa (EXP-043). En la ffNN el schedule no ayudó (EXP-011), así que es una apuesta incierta.
 - **Coste:** 3 × ~20 min. **Éxito:** +0,5 pp.
 
-### IDEA-019: Modelo final entrenado con train + validación · en prueba → EXP-051
+### IDEA-019: Modelo final entrenado con train + validación · probada → EXP-051
 - **Qué:** reentrenar el modelo o los modelos elegidos con los 18 746 recortes (+11 % de datos), con la receta y el número de épocas ya validados (sin early stopping, porque no hay validación).
 - **Por qué:** más datos reducen la varianza del estimador. Es una heurística habitual en competiciones, sin una base teórica más fuerte; su efecto no se puede medir en validación, solo en el envío final (DEC-020).
 - **Coste:** ~22 min por modelo.
