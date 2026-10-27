@@ -84,7 +84,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | **EXP-048** | 2026-10-27 | D3-acc | **Ensemble heterogéneo de 12 modelos (4 arquitecturas × 3 semillas) con TTA** | EXP-046 (ensemble de 3 CNN + TTA) | **0,825** | 0,835 | `ensembles/EXP-048*` | ejecutado (confirmado) |
 | EXP-049 | 2026-10-27 | D3-acc | Especialistas de vehículos (4 + Other), 4 arquitecturas × 3 semillas | EXP-043/044/045 | 0,748 (dentro de los vehículos, 12) frente a 0,754 del general | — | `EXP-049_spec_*` | ejecutado (refutado) |
 | EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | 0,821 (b) / 0,828 (c, CV) | — | `ensembles/EXP-050.json` | ejecutado (refutado: no significativo) |
-| EXP-051 | 2026-10-27 | D3-acc | Los 12 modelos de EXP-048 reentrenados con train + validación (épocas y lr fijadas por su run) | EXP-048 | sin validación (DEC-020) | — | `EXP-051_full_*` | enviado (1350433-1350436) |
+| EXP-051 | 2026-10-27 | D3-acc | Los 12 modelos de EXP-048 reentrenados con train + validación (épocas y lr fijadas por su run) | EXP-048 | sin validación (DEC-020) | — | `EXP-051_full_*` | completado; test pendiente |
 
 ---
 
@@ -1071,7 +1071,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **No se adopta.** El envío sigue siendo el de EXP-048. Un general de 10 clases reentrenado (opción de IDEA-022) tampoco se justifica, porque la versión sin reentrenar, (b), ya empeora.
 
 ### EXP-051: Los 12 modelos de EXP-048 reentrenados con train + validación (IDEA-019)
-- **Fecha:** 2026-10-27 · **Base:** EXP-048 (ensemble de 12 + TTA; test 81,18 %) · **Estado:** enviado (trabajos 1350433-1350435 `full_s1..s3`, L40S, 3 h; 1350436 `EXP-051_submit` en debug-gpu con `afterok` sobre los tres)
+- **Fecha:** 2026-10-27 · **Base:** EXP-048 (ensemble de 12 + TTA; test 81,18 %) · **Estado:** completado, envío preparado; nota del challenge pendiente (trabajos 1350433-1350435 `full_s1..s3`, L40S, 3 h; 1350436 `EXP-051_submit` en debug-gpu con `afterok` sobre los tres)
+- **Ejecución (2026-10-27):** los 4 trabajos COMPLETED, exit 0. `full_s1` 1 h 36 min, `full_s2` 1 h 47 min, `full_s3` 1 h 28 min (L40S; `full_s3` esperó GPU y empezó a las 20:56), `EXP-051_submit` 6 min (A100). Los 12 modelos llegaron a su número de épocas fijado. El log de `submit_full` predice los 12 y escribe `submissions/EXP-051/prediction.zip` (`prediction.json` con 2 365 anotaciones, mismas claves que el `prediction.json` del notebook) y `experiments/ensembles/EXP-051_test_probs.npz`. Las métricas de "val" de los logs son sobre imágenes de entrenamiento y no se usan.
 - **Hipótesis:** un 11 % más de imágenes (18 746 frente a 16 871) reduce la varianza de cada modelo y sube unas décimas la accuracy en test. Es una heurística habitual en competiciones; con este tamaño de datos, la curva de aprendizaje no está saturada (EXP-047: quitar un 37 % de imágenes únicas costó −2,3 pp).
 - **Cambio:** solo los datos de entrenamiento y la forma de parar. Cada modelo usa la configuración exacta de su run de referencia (de `experiments.csv`), entrena con train + validación hasta la mejor época de ese run y repite sus bajadas de lr en las mismas épocas (verificado: lr idéntica época a época en los 12). Sin EarlyStopping ni ReduceLROnPlateau; se guarda el modelo final. La predicción es igual que en EXP-048: media de los 12 con TTA `rot90_shift4`.
 - **Protocolo (DEC-020):** no queda validación, así que sus métricas en `experiments.csv` son sobre imágenes vistas y no miden nada. La **única medida** será la nota del challenge, con un solo envío. Si baja respecto a EXP-048, se vuelve a EXP-048 sin probar más variantes en el leaderboard.
