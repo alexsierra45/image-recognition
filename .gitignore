@@ -24,3 +24,7 @@ cache
 # Paquetes de Overleaf de las entregas (se regeneran con make bundle)
 reports/*/*.zip
 reports/*.zip
+
+# Envíos al challenge y probabilidades cacheadas de los ensembles (se regeneran: CHG-037, EXP-048)
+submissions/
+experiments/ensembles/*_probs/

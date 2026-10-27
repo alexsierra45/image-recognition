@@ -22,10 +22,10 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor experimento | Con criterio de accuracy (DEC-019), a 112 px empatan dentro del ruido VGG16-BN (**EXP-045**, 0,805), InceptionV3 (0,803), ResNet50 (0,800) y la **CNN propia a 112 px (EXP-043, 0,799 ± 0,002, con 5 veces menos parámetros)**. CNN propia a 32 px: EXP-042_shift2 (0,790). Receta común: sin tratamiento del desbalance, rotaciones + desplazamientos, monitor `val_accuracy`. Mejor ffNN: EXP-018 (etiqueta `ffnn-full-plan`) |
 | Entrega 2 (DEC-009) | Regularización; modelo `EXP-021_final` (BN + rotaciones de 90°): 0,643 ± 0,011 / 0,646 ± 0,015. **`ffNN_example.ipynb` entrena ahora este modelo** (CHG-019, run idéntico a la semilla 1). Documentos ampliados al nivel de la entrega 1 (CHG-020): paquete listo para Overleaf |
 | Entrega 1 (DEC-008) | Fases 0-5; modelo `EXP-010_bs256_sqrt_60ep` (0,616 ± 0,006 / 0,578 ± 0,007), el que entrenaba `ffNN_example.ipynb` hasta CHG-019 (versión en el commit `d557b09`). Documentos ampliados con las ediciones del usuario y la fase 4 (LeakyReLU) con figura (CHG-018) |
-| Mejor val accuracy / mean recall | **Con TTA (EXP-046): CNN propia a 112 px, 1 modelo + 20 vistas, 0,808; ensemble de 3 semillas + 20 vistas, 0,812 / 0,822.** Sin TTA: Con criterio de accuracy: **0,805 ± 0,003** / 0,809 (EXP-045, VGG16-BN); CNN propia 0,799 ± 0,002 / 0,805 (EXP-043). Con el criterio anterior de recall: InceptionV3 0,795 / 0,825 (EXP-039). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
+| Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge** (CNN + TTA, CHG-036): 78,65 % (primero: 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **EXP-046/EXP-047 (2026-10-24):** el TTA mejora (+1,0 pp con un modelo) y el bagging no (−1,9 pp); el notebook predice con TTA, un modelo y 20 vistas: val acc 0,806 con la semilla 1 (CHG-036). **Comparación de la entrega 3 cerrada con criterio de accuracy** (EXP-040..EXP-045): las arquitecturas conocidas no superan a la CNN propia a 112 px por encima del ruido. El notebook entrena la CNN propia a 112 px y reproduce EXP-043 exactamente (CHG-034). Siguiente: actualizar los documentos de la entrega 3 (DEC-019). Entrega 4: transfer learning con VGG16 (sin BN: no hay pesos de ImageNet para VGG16-BN), ResNet50 e InceptionV3 |
+| Próximo paso | **Enviar `submissions/EXP-048/prediction.zip`** (ensemble de 12 + TTA) y anotar la nota como medida, no como criterio (DEC-020). Después: IDEA-019 (train + validación para el envío final), IDEA-017 (EMA) y los documentos de la entrega 3 |
 
 ## Índice de experimentos
 
@@ -81,7 +81,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | **EXP-045** | 2026-10-23 | D3-acc | **VGG16 con BN después de cada convolución (plan B, ISS-014)** | EXP-044_vgg16 | **0,805 ± 0,003** | 0,809 | `EXP-045_vgg16_bn*` | ejecutado (0 colapsos) |
 | **EXP-046** | 2026-10-24 | D3-acc | **TTA (4 rotaciones; 4 rotaciones × 5 posiciones) sobre los modelos de EXP-043** | EXP-043 | **0,808** (1 modelo, 20 vistas) / **0,812** (ensemble de 3 + 20 vistas) | 0,819 / 0,822 | `ensembles/EXP-046_*` | ejecutado (confirmado) |
 | EXP-047 | 2026-10-24 | D3-acc | Bagging: 3 CNN a 112 px con muestras bootstrap y su ensemble | EXP-043 | 0,776 (miembro) / 0,789 (ensemble) | 0,776 / 0,790 | `EXP-047_bag_cnn112*` | ejecutado (refutado) |
-| EXP-048 | 2026-10-27 | D3-acc | Ensemble heterogéneo de 12 modelos (4 arquitecturas × 3 semillas) con TTA | EXP-046 (ensemble de 3 CNN + TTA) | — | — | `ensembles/EXP-048*` | pendiente |
+| **EXP-048** | 2026-10-27 | D3-acc | **Ensemble heterogéneo de 12 modelos (4 arquitecturas × 3 semillas) con TTA** | EXP-046 (ensemble de 3 CNN + TTA) | **0,825** | 0,835 | `ensembles/EXP-048*` | ejecutado (confirmado) |
 
 ---
 
@@ -998,6 +998,23 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Cambio:** los miembros del ensemble: los 12 modelos (3 semillas × CNN propia, VGG16-BN, ResNet50, InceptionV3) en lugar de las 3 CNN. Pesos iguales y TTA `rot90_shift4`, como la base.
 - **Candidato fijado antes de ejecutar (DEC-020):** los 12 modelos con pesos iguales. Los ensembles de una sola arquitectura y los que quitan una arquitectura son solo diagnóstico. **Éxito:** val acc del candidato > 0,812.
 - **Protocolo:** solo se calculan métricas en validación. Las probabilidades de test se guardan sin leerlas (`experiments/ensembles/EXP-048_probs/`), por si el candidato gana y hay que generar el envío.
+- **Resultados** (trabajo `1349792`, A100 de `debug-gpu`, 10 min; `experiments/ensembles/EXP-048.json`):
+  - **Miembros con TTA (val acc):**
+    - CNN propia: 0,806 / 0,805 / 0,814.
+    - VGG16-BN: 0,815 / 0,819 / 0,814.
+    - ResNet50: 0,815 / 0,809 / 0,808.
+    - InceptionV3: 0,817 / 0,807 / 0,808.
+    - En esta A100, alguno sin TTA difiere en 1 imagen (0,0005) de `experiments.csv` (L40S): es redondeo numérico, como en EXP-023.
+  - **Candidato (12 modelos, pesos iguales, TTA):** val acc **0,825**, mean recall 0,835, min recall 0,516. Sin TTA, 0,827.
+  - **Diagnóstico (no se usa para elegir):**
+    - Cada arquitectura sola, con sus 3 semillas y TTA: CNN 0,812, VGG16-BN 0,820, ResNet50 0,817, InceptionV3 0,818.
+    - Sin una de ellas: 0,821-0,826.
+- **Conclusión:**
+  - **Se cumple el criterio de éxito: +1,3 pp sobre el ensemble de 3 CNN con TTA** (0,825 frente a 0,812). Es la mejor val acc del proyecto.
+  - La ganancia viene de la diversidad: los ensembles de una sola arquitectura se quedan en 0,812-0,820, y ninguna arquitectura es imprescindible.
+  - Con 12 modelos el TTA ya no suma (0,825 frente a 0,827, 3 imágenes), porque el promedio de modelos ya reduce esa varianza. Se mantiene el candidato fijado (con TTA) para no elegir a posteriori (DEC-020).
+  - **La cifra es optimista:** la época de cada miembro se eligió en esta misma validación. Si se mantiene la diferencia de ~2 pp entre validación y test de CHG-036, cabe esperar ~80-81 % en test. Es una estimación, no una medida.
+- **Envío:** `submissions/EXP-048/prediction.zip` (no versionado), con el mismo formato que el `prediction.json` del notebook y la media de los 12 modelos con TTA sobre el test. Las predicciones de test no se han analizado (DEC-020). La nota del challenge queda pendiente.
 
 ## Registro de cambios (CHG)
 
@@ -1567,7 +1584,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Coste/riesgo:** 3 entrenamientos de ~20 min en L40S y una clave nueva, `bootstrap`, en `run_experiment`. El entregable pasaría a ser un ensemble.
 - **Éxito:** que el ensemble bootstrap supere en val accuracy al ensemble de semillas con todos los datos.
 
-### IDEA-016: Ensemble heterogéneo de los 12 modelos de 112 px con TTA · en prueba → EXP-048
+### IDEA-016: Ensemble heterogéneo de los 12 modelos de 112 px con TTA · probada → EXP-048 (confirmada: +1,3 pp, val acc 0,825)
 - **Qué:** media de las probabilidades, con TTA `rot90_shift4`, de los 12 modelos ya entrenados: 3 semillas × (CNN propia EXP-043, VGG16-BN EXP-045, ResNet50 y InceptionV3 EXP-044). Sin entrenar.
 - **Por qué:** arquitecturas distintas tienen sesgos distintos y sus errores están menos correlacionados que los de semillas de una misma arquitectura. El promedio reduce más la varianza [R8, §7.11; R55].
 - **Coste/riesgo:** sin entrenamiento; la predicción cuesta 12 × 20 vistas por imagen. **Candidato fijado antes de ejecutar (DEC-020):** los 12 modelos con pesos iguales, frente al ensemble de 3 CNN con TTA (0,812). Los ensembles por arquitectura y los que quitan una arquitectura se calculan solo como diagnóstico, no para elegir.
