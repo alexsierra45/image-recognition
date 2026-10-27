@@ -75,6 +75,8 @@ DEFAULT_CFG = {
     'oversample': None,       # None | alpha: sample class c with prob proportional to n_c**(1 - alpha) (1 = balanced)
     'bootstrap': False,       # True: train on a bootstrap sample of the training split (bagging, IDEA-015)
     'class_map': None,        # None | 'vehicles5': the 4 vehicles + 'Other' (specialist, IDEA-021; see CLASS_GROUPS)
+    'train_on_all': False,    # True: train on train + validation for a fixed number of epochs, no ES / RLR (IDEA-019)
+    'lr_drops': [],           # schedule 'drops': 1-based epochs from which the lr is multiplied by rlr_factor once more
     'augment': [],            # subset of ['flip', 'rot90', 'color', 'shiftK', 'rcrop', 'jitter', 'erase'] (see augment_batch)
     'mix': None,              # None | 'mixup' | 'cutmix': mixes images and labels within the batch
     'mix_alpha': 0.2,         # Beta(alpha, alpha) of the mixing proportion
@@ -429,6 +431,8 @@ class EpochLR(keras.callbacks.Callback):
             lr = self.base * 0.5 * (1 + math.cos(math.pi * t))
         elif c['schedule'] == 'exponential':
             lr = self.base * c['exp_decay'] ** (epoch - w)
+        elif c['schedule'] == 'drops':   # the ReduceLROnPlateau steps of a reference run, at fixed epochs (IDEA-019)
+            lr = self.base * c['rlr_factor'] ** sum(d <= epoch + 1 for d in c['lr_drops'])
         elif epoch == w and w > 0:
             lr = self.base
         else:
@@ -486,6 +490,8 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     if cfg['class_map']:   # specialist: grouped labels, same images and split (IDEA-021)
         y, class_names = group_labels(y, cfg['class_map'])
     nc = len(class_names)
+    if cfg['train_on_all']:   # IDEA-019: validation joins training; its metrics below are on seen images (not a measure)
+        tr = np.concatenate([tr, va])
     if cfg['bootstrap']:   # N draws with replacement (~63.2 % unique images); own RNG stream, the rest of the run is unchanged
         tr = np.random.default_rng([cfg['seed'], 2]).choice(tr, size=len(tr), replace=True)
 
@@ -506,10 +512,11 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     mode = 'min' if mon == 'val_loss' else 'max'
     model_path = os.path.join(MODELS_DIR, run_id + '.keras')
     callbacks = [EpochMetrics(x, y, va, cfg['eval_batch_size']), EpochLR(cfg),
-                 keras.callbacks.ModelCheckpoint(model_path, monitor=mon, mode=mode, save_best_only=True),
-                 keras.callbacks.EarlyStopping(mon, mode=mode, patience=cfg['es_patience']),
+                 keras.callbacks.ModelCheckpoint(model_path, monitor=mon, mode=mode, save_best_only=not cfg['train_on_all']),
                  keras.callbacks.TerminateOnNaN()]
-    if cfg['schedule'] == 'plateau':
+    if not cfg['train_on_all']:   # with train_on_all there is no held-out data: fixed epochs, the last one is kept
+        callbacks.insert(3, keras.callbacks.EarlyStopping(mon, mode=mode, patience=cfg['es_patience']))
+    if cfg['schedule'] == 'plateau' and not cfg['train_on_all']:
         callbacks.insert(3, keras.callbacks.ReduceLROnPlateau(mon, mode=mode, factor=cfg['rlr_factor'],
                                                               patience=cfg['rlr_patience']))
     t0 = time.time()
@@ -518,6 +525,8 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     hist = {k: [float(v) for v in vals] for k, vals in h.history.items()}
     vals = np.array(hist[mon])
     best = int(np.nanargmin(vals) if mode == 'min' else np.nanargmax(vals)) if np.isfinite(vals).any() else len(vals) - 1
+    if cfg['train_on_all']:
+        best = len(vals) - 1
 
     if os.path.exists(model_path):
         model.load_weights(model_path)

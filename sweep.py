@@ -888,6 +888,65 @@ def eval_specialists():
             keras.backend.clear_session()
 
 
+FULL_REF = {'cnn': 'EXP-043_cnn112', 'vgg16_bn': 'EXP-045_vgg16_bn', 'resnet50': 'EXP-044_resnet50',
+            'inception_v3': 'EXP-044_inception_v3'}   # the 4 architectures of the EXP-048 ensemble
+
+
+def full_cfg(ref_run):
+    """Config of a train+validation run (IDEA-019): the exact config of ref_run (from experiments.csv), trained on all
+    18 746 images up to ref_run's best epoch, with its ReduceLROnPlateau steps replayed at the same epochs."""
+    import json
+    rows = pd.read_csv(CSV_PATH).drop_duplicates('id', keep='last').set_index('id')
+    cfg = json.loads(rows.loc[ref_run, 'config'])
+    h = json.load(open(os.path.join(os.path.dirname(CSV_PATH), 'history', ref_run + '.json')))
+    lr, best = h['history']['learning_rate'], h['best_epoch']
+    drops = [i + 1 for i in range(1, best) if lr[i] < lr[i - 1] * 0.5]   # 1-based first epoch with the reduced lr
+    return dict(cfg, train_on_all=True, epochs=best, schedule='drops', lr_drops=drops)
+
+
+def d3acc_full(seeds=SEEDS):
+    # EXP-051 (IDEA-019): the 12 models of EXP-048 retrained on train + validation (+11 % images) for the submission.
+    # No validation is left (its metrics are on seen images): the only measure will be the challenge score (DEC-020).
+    for seed in seeds:
+        for arch, ref in FULL_REF.items():
+            run_isolated(seeded('EXP-051_full_%s' % arch, seed), 'EXP-051', 'd3acc', 'train+val retraining of %s' % seeded(ref, seed),
+                         full_cfg(seeded(ref, seed)), notes='train_on_all: validation used for training, val metrics not a measure')
+
+
+for _s in SEEDS:   # one SLURM job per seed (4 models each): sbatch ... slurm/run.sbatch sweep.py d3acc_full_s1
+    globals()['d3acc_full_s%d' % _s] = lambda s=_s: d3acc_full([s])
+
+
+def submit_full():
+    # EXP-051: test prediction of the 12 train+validation models with TTA rot90_shift4, averaged, in the format of the
+    # notebook's prediction.json -> submissions/EXP-051/prediction.zip. Test probabilities are not analysed (DEC-020).
+    import json
+    import zipfile
+    import keras
+    from experiment_utils import EXP_DIR, MODELS_DIR, predict_tta
+    from xview_data import CLASS_NAMES, ROOT, list_test_files, load_cache
+    x_test = load_cache('test', 112)
+    probs = []
+    for arch in FULL_REF:
+        for s in SEEDS:
+            model = keras.models.load_model(os.path.join(MODELS_DIR, seeded('EXP-051_full_%s' % arch, s) + '.keras'))
+            probs.append(predict_tta(model, x_test, np.arange(len(x_test)), 'rot90_shift4'))
+            keras.backend.clear_session()
+            print('predicted', seeded('EXP-051_full_%s' % arch, s), flush=True)
+    p = np.mean(probs, 0)
+    pos = {f: i for i, f in enumerate(list_test_files())}
+    base = json.load(open(os.path.join(ROOT, 'prediction.json')))
+    for a in base['annotations'].values():
+        a['category_id'] = CLASS_NAMES[int(np.argmax(p[pos[a['image_id']]]))]
+    d = os.path.join(ROOT, 'submissions', 'EXP-051')
+    os.makedirs(d, exist_ok=True)
+    json.dump(base, open(os.path.join(d, 'prediction.json'), 'w'))
+    with zipfile.ZipFile(os.path.join(d, 'prediction.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
+        z.write(os.path.join(d, 'prediction.json'), arcname='prediction.json')
+    np.savez(os.path.join(EXP_DIR, 'ensembles', 'EXP-051_test_probs.npz'), test_tta=p)
+    print('submission ->', os.path.join(d, 'prediction.zip'), flush=True)
+
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.

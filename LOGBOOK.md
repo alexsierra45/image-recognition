@@ -84,6 +84,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | **EXP-048** | 2026-10-27 | D3-acc | **Ensemble heterogéneo de 12 modelos (4 arquitecturas × 3 semillas) con TTA** | EXP-046 (ensemble de 3 CNN + TTA) | **0,825** | 0,835 | `ensembles/EXP-048*` | ejecutado (confirmado) |
 | EXP-049 | 2026-10-27 | D3-acc | Especialistas de vehículos (4 + Other), 4 arquitecturas × 3 semillas | EXP-043/044/045 | 0,748 (dentro de los vehículos, 12) frente a 0,754 del general | — | `EXP-049_spec_*` | ejecutado (refutado) |
 | EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | 0,821 (b) / 0,828 (c, CV) | — | `ensembles/EXP-050.json` | ejecutado (refutado: no significativo) |
+| EXP-051 | 2026-10-27 | D3-acc | Los 12 modelos de EXP-048 reentrenados con train + validación (épocas y lr fijadas por su run) | EXP-048 | sin validación (DEC-020) | — | `EXP-051_full_*` | pendiente |
 
 ---
 
@@ -1069,6 +1070,12 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - La jerarquía (b) empeora, porque sustituye la decisión del general dentro del grupo por la del especialista, que es peor (EXP-049).
   - **No se adopta.** El envío sigue siendo el de EXP-048. Un general de 10 clases reentrenado (opción de IDEA-022) tampoco se justifica, porque la versión sin reentrenar, (b), ya empeora.
 
+### EXP-051: Los 12 modelos de EXP-048 reentrenados con train + validación (IDEA-019)
+- **Fecha:** 2026-10-27 · **Base:** EXP-048 (ensemble de 12 + TTA; test 81,18 %) · **Estado:** pendiente
+- **Hipótesis:** un 11 % más de imágenes (18 746 frente a 16 871) reduce la varianza de cada modelo y sube unas décimas la accuracy en test. Es una heurística habitual en competiciones; con este tamaño de datos, la curva de aprendizaje no está saturada (EXP-047: quitar un 37 % de imágenes únicas costó −2,3 pp).
+- **Cambio:** solo los datos de entrenamiento y la forma de parar. Cada modelo usa la configuración exacta de su run de referencia (de `experiments.csv`), entrena con train + validación hasta la mejor época de ese run y repite sus bajadas de lr en las mismas épocas (verificado: lr idéntica época a época en los 12). Sin EarlyStopping ni ReduceLROnPlateau; se guarda el modelo final. La predicción es igual que en EXP-048: media de los 12 con TTA `rot90_shift4`.
+- **Protocolo (DEC-020):** no queda validación, así que sus métricas en `experiments.csv` son sobre imágenes vistas y no miden nada. La **única medida** será la nota del challenge, con un solo envío. Si baja respecto a EXP-048, se vuelve a EXP-048 sin probar más variantes en el leaderboard.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1490,6 +1497,17 @@ Decisión del usuario, opción (a): un solo modelo con TTA, sin pasar a un ensem
   - Verificado con un especialista simulado que copia al general: (b) reproduce (a) hasta 2·10⁻⁸ y la capa aprendida da pesos ≈ 0.
   - Con un especialista simulado informativo, la capa aprende pesos de 0,6-0,7 y sube la accuracy.
 
+### CHG-039: Entrenamiento con train + validación y schedule de bajadas fijas (2026-10-27)
+- **`experiment_utils`:**
+  - Claves nuevas `train_on_all` (False por defecto) y `lr_drops`, y schedule `'drops'`: la lr se multiplica por `rlr_factor` desde cada época de `lr_drops`, contadas desde 1.
+  - Con `train_on_all`, el conjunto de entrenamiento es train + validación; no hay EarlyStopping ni ReduceLROnPlateau, y ModelCheckpoint guarda cada época, de modo que se queda la última.
+  - Sin `train_on_all`, todo queda igual.
+  - Verificado con una ffNN mínima redirigida al scratchpad: 3 épocas fijas, modelo final guardado, lr 1e-3 → 1e-4 en la época 3.
+- **`sweep.py`:**
+  - `full_cfg(ref)` toma la configuración de `ref` desde `experiments.csv`, y su mejor época y sus bajadas de lr desde su history.
+  - `d3acc_full_s1`..`_s3` entrenan los 4 modelos de una semilla.
+  - `submit_full` predice el test con los 12 modelos y TTA y escribe `submissions/EXP-051/prediction.zip`, sin analizar las predicciones.
+
 ---
 
 ## Incidencias (ISS)
@@ -1672,7 +1690,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Por qué:** con el plateau se pasan unas 50 épocas a lr alta y ruidosa (EXP-043). En la ffNN el schedule no ayudó (EXP-011), así que es una apuesta incierta.
 - **Coste:** 3 × ~20 min. **Éxito:** +0,5 pp.
 
-### IDEA-019: Modelo final entrenado con train + validación · prioridad media (solo para el envío final)
+### IDEA-019: Modelo final entrenado con train + validación · en prueba → EXP-051
 - **Qué:** reentrenar el modelo o los modelos elegidos con los 18 746 recortes (+11 % de datos), con la receta y el número de épocas ya validados (sin early stopping, porque no hay validación).
 - **Por qué:** más datos reducen la varianza del estimador. Es una heurística habitual en competiciones, sin una base teórica más fuerte; su efecto no se puede medir en validación, solo en el envío final (DEC-020).
 - **Coste:** ~22 min por modelo.
