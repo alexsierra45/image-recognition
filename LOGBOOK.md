@@ -17,7 +17,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 
 | | |
 |---|---|
-| Etapa del curso | **Entrega 3: CNN propias frente a arquitecturas conocidas, desde cero** (plan en DEC-017). Entregas 1 y 2 cerradas (etiquetas `delivery-01`, `delivery-02`) |
+| Etapa del curso | **Entrega 3: CNN propias frente a arquitecturas conocidas, desde cero** (plan en DEC-017), lista para cerrar: notebook EXP-046 + `prediction.zip` de EXP-051. **Entrega 4 (transfer learning)** a continuación. Las dos comparten un solo informe y unas solas slides, que se entregan con la 4 (DEC-021). Entregas 1 y 2 cerradas (etiquetas `delivery-01`, `delivery-02`) |
 | Entorno | **Magerit** (CHG-029): `.venv` con Python 3.13.5 y TF 2.21; runs por SLURM en `standard-gpu` (`slurm/run.sbatch`); GPU verificada (A100, trabajo 1344317). Antes, WSL2 con una RTX 4050 (CHG-006). Caché `uint8` (en SCRATCH) y barridos con `sweep.py` (CHG-007) |
 | Mejor experimento | Con criterio de accuracy (DEC-019), a 112 px empatan dentro del ruido VGG16-BN (**EXP-045**, 0,805), InceptionV3 (0,803), ResNet50 (0,800) y la **CNN propia a 112 px (EXP-043, 0,799 ± 0,002, con 5 veces menos parámetros)**. CNN propia a 32 px: EXP-042_shift2 (0,790). Receta común: sin tratamiento del desbalance, rotaciones + desplazamientos, monitor `val_accuracy`. Mejor ffNN: EXP-018 (etiqueta `ffnn-full-plan`) |
 | Entrega 2 (DEC-009) | Regularización; modelo `EXP-021_final` (BN + rotaciones de 90°): 0,643 ± 0,011 / 0,646 ± 0,015. **`ffNN_example.ipynb` entrena ahora este modelo** (CHG-019, run idéntico a la semilla 1). Documentos ampliados al nivel de la entrega 1 (CHG-020): paquete listo para Overleaf |
@@ -1867,6 +1867,13 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **Alternativas descartadas:** seguir usando el diagnóstico del test, por el sesgo; prescindir de él para siempre, cuando la nota final sí hace falta como medida.
 
 ---
+
+### DEC-021: Las entregas 3 y 4 se entregan por separado pero comparten un solo informe y unas solas slides (2026-10-27)
+**Decisión del usuario** (requisito del curso): las entregas 3 (CNN desde cero) y 4 (transfer learning) son dos entregas de modelo distintas, pero el informe es uno solo para las dos y se entrega al final, con la de TL. Las slides también son únicas (DEC-010: cuentan la misma historia que el informe).
+- **Entrega 3 (modelo):** el notebook sigue entrenando una sola CNN propia con TTA (EXP-046) como modelo representativo y reproducible; el `prediction.zip` entregado es el del ensemble de 12 reentrenado con train + validación (EXP-051, test 81,65 %). El informe explica la diferencia. Se cierra con la etiqueta `delivery-03`.
+- **Entrega 4 (modelo):** notebook y `prediction.zip` propios con transfer learning; etiqueta `delivery-04`.
+- **Informe y slides:** una sola carpeta de fuentes `reports/delivery_03_04/` (`make bundle D=03_04`), que genera `delivery_03_04_report.tex` / `delivery_03_04_slides.tex` en el proyecto de Overleaf (DEC-011). Los scripts toman el nombre de la carpeta (`project_paths.name`), así que no hace falta cambiarlos. Su base es el modelo final de la entrega 2 y su historia es «desde cero → transfer learning», que es justo la comparación que pide la entrega 4 (DEC-009). No se crean `delivery_03/` ni `delivery_04/`.
+- **Consecuencia:** el informe se escribe cuando estén los resultados de TL; hasta entonces no se generan los documentos de la entrega 3 por separado.
 
 ## Referencias externas
 

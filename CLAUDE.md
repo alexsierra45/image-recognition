@@ -8,6 +8,7 @@ Proyecto de la asignatura de Visión por Computador (MUIA), trabajo "xview_recog
 2. **Regularización** de esa ffNN para reducir el sobreajuste: penalizaciones de norma, Dropout, BatchNorm, data augmentation. Sin CNN ni transfer learning.
 3. **CNN propias desde cero**, comparadas con arquitecturas conocidas (GoogLeNet, VGG, ResNet…) también desde cero.
 4. **Transfer learning** con esas arquitecturas preentrenadas, comparado con la entrega 3.
+   - **Las entregas 3 y 4 son dos entregas de modelo (notebook + `prediction.zip`) con un solo informe y unas solas slides**, que se entregan con la 4: fuentes en `reports/delivery_03_04/`, `make bundle D=03_04` (DEC-021).
 5. **Experimentos pendientes** de las fases anteriores y modelo final refinado.
 
 Esta carpeta es la raíz del proyecto. **No usar material de la carpeta padre.** La documentación que haga falta la añade el usuario a [references/](references/README.md).
