@@ -38,7 +38,9 @@ EPS = 1e-7
 
 
 def mean_probs(runs, folder, key):
-    return np.mean([np.load(os.path.join(ENS, folder, r + '.npz'))[key] for r in runs], 0)
+    # float64 (ISS-019): the cached probabilities are float32, and L-BFGS-B's finite-difference gradient (steps ~1e-8)
+    # is below float32 precision, so on float32 inputs the combiner never moved from its starting point
+    return np.mean([np.load(os.path.join(ENS, folder, r + '.npz'))[key].astype(np.float64) for r in runs], 0)
 
 
 def hierarchical(pg, ps):

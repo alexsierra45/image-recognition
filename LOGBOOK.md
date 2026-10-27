@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge** (CNN + TTA, CHG-036): 78,65 % (primero: 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Enviar `submissions/EXP-048/prediction.zip`** (ensemble de 12 + TTA) y anotar la nota como medida, no como criterio (DEC-020). Después: IDEA-019 (train + validación para el envío final), IDEA-017 (EMA) y los documentos de la entrega 3 |
+| Próximo paso | **EXP-049/EXP-050 (2026-10-27): los especialistas de vehículos no ayudan; el envío sigue siendo EXP-048.** **Enviar `submissions/EXP-048/prediction.zip`** (ensemble de 12 + TTA) y anotar la nota como medida, no como criterio (DEC-020). Después: IDEA-019 (train + validación para el envío final), IDEA-017 (EMA) y los documentos de la entrega 3 |
 
 ## Índice de experimentos
 
@@ -82,8 +82,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | **EXP-046** | 2026-10-24 | D3-acc | **TTA (4 rotaciones; 4 rotaciones × 5 posiciones) sobre los modelos de EXP-043** | EXP-043 | **0,808** (1 modelo, 20 vistas) / **0,812** (ensemble de 3 + 20 vistas) | 0,819 / 0,822 | `ensembles/EXP-046_*` | ejecutado (confirmado) |
 | EXP-047 | 2026-10-24 | D3-acc | Bagging: 3 CNN a 112 px con muestras bootstrap y su ensemble | EXP-043 | 0,776 (miembro) / 0,789 (ensemble) | 0,776 / 0,790 | `EXP-047_bag_cnn112*` | ejecutado (refutado) |
 | **EXP-048** | 2026-10-27 | D3-acc | **Ensemble heterogéneo de 12 modelos (4 arquitecturas × 3 semillas) con TTA** | EXP-046 (ensemble de 3 CNN + TTA) | **0,825** | 0,835 | `ensembles/EXP-048*` | ejecutado (confirmado) |
-| EXP-049 | 2026-10-27 | D3-acc | Especialistas de vehículos (4 + Other), 4 arquitecturas × 3 semillas | EXP-043/044/045 | — | — | `EXP-049_spec_*` | pendiente |
-| EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | — | — | `ensembles/EXP-050.json` | pendiente |
+| EXP-049 | 2026-10-27 | D3-acc | Especialistas de vehículos (4 + Other), 4 arquitecturas × 3 semillas | EXP-043/044/045 | 0,748 (dentro de los vehículos, 12) frente a 0,754 del general | — | `EXP-049_spec_*` | ejecutado (refutado) |
+| EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | 0,821 (b) / 0,828 (c, CV) | — | `ensembles/EXP-050.json` | ejecutado (refutado: no significativo) |
 
 ---
 
@@ -1022,6 +1022,22 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Fecha:** 2026-10-27 · **Base:** el modelo de 13 clases de cada arquitectura (EXP-043, EXP-045, EXP-044) · **Estado:** pendiente
 - **Cambio:** `class_map='vehicles5'` (CHG-038), el único cambio respecto a cada base. Comprobado contra `experiments.csv`. 3 semillas por arquitectura.
 - **Qué se mide (solo validación):** la accuracy de 5 clases y la accuracy dentro de los vehículos de cada especialista. Es la comparación de arquitecturas que pidió el usuario, como análisis. **El especialista que entra en EXP-050 se fija de antemano: la media de los 12**, no el mejor de ellos (DEC-020).
+- **Ejecución:** trabajos `1349857`..`1349860` (L40S; CNN 1 h 08, VGG16-BN ~2 h, ResNet50 ~1 h 15, InceptionV3 ~1 h 25) y evaluación `1350052` (A100, `debug-gpu`, 10 min, `experiments/ensembles/EXP-049_probs/`). Accuracy de 5 clases sin TTA: 0,825-0,835 en los 12.
+- **Resultados.** Métrica: accuracy dentro de los 854 vehículos de validación, decidiendo entre los 4 vehículos, con TTA. Se compara cada especialista con el modelo de 13 clases de su misma arquitectura y semilla (`EXP-048_probs`):
+
+| Arquitectura | Especialista | General de la misma arquitectura | Δ por semilla (pp) | Detección de vehículo (esp. / gen.) |
+|---|---|---|---|---|
+| CNN propia | 0,730 ± 0,001 | 0,745 ± 0,007 | −1,2 / −0,8 / −2,5 | 0,934 / 0,947 |
+| VGG16-BN | 0,740 ± 0,009 | 0,748 ± 0,004 | −1,8 / −1,2 / +0,6 | 0,939 / 0,950 |
+| ResNet50 | 0,742 ± 0,004 | 0,748 ± 0,008 | −0,7 / 0,0 / −1,1 | 0,934 / 0,944 |
+| InceptionV3 | 0,737 ± 0,005 | 0,753 ± 0,007 | −2,5 / −0,9 / −1,4 | 0,942 / 0,945 |
+| Ensemble de 12 | 0,748 | 0,754 | −0,6 | 0,944 / 0,953 |
+
+  - Recall por clase (ensemble de 12, especialista / general): Small car 0,937 / 0,934, Truck 0,570 / 0,579, Bus 0,706 / 0,701, Dump truck 0,621 / 0,661.
+- **Conclusión:**
+  - **Se refuta la hipótesis.** El especialista separa los vehículos **peor** que el modelo general de su misma arquitectura, en 10 de las 12 parejas (−0,6 pp con el ensemble), y también detecta peor si una imagen es un vehículo.
+  - Entre arquitecturas, ResNet50 y VGG16-BN especializan algo mejor (0,740-0,742) que la CNN (0,730), pero ninguna alcanza a su general.
+  - Concentrar la capacidad en 4 clases no ayuda: las 9 clases restantes, metidas en "Other", también aportaban señal útil al general [R56]. Y el límite está en la información de las imágenes (DEC-020), no en el reparto de la capacidad.
 
 ### EXP-050: General + especialista, jerárquica y aprendida (IDEA-022)
 - **Fecha:** 2026-10-27 · **Base:** EXP-048 (general de 12 modelos con TTA, val acc 0,825) · **Estado:** pendiente
@@ -1031,6 +1047,23 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - (c) combinador aprendido: `z_v = log p_g(v) + w_v log p_s(v) + b_v` y `z_c = log p_g(c) + u log p_s(Other)`, 9 parámetros, L2 = 0,01 fijo, medido con validación cruzada de 5 particiones estratificadas dentro de la validación.
   - General y especialista con TTA `rot90_shift4`.
 - **Éxito:** (b) o (c) > (a). Si gana (c), para el envío se reajusta con toda la validación.
+- **Resultados** (`tools/specialist_combine.py`, nodo de acceso, segundos; `experiments/ensembles/EXP-050.json`):
+
+| Variante | val acc | Dentro de los vehículos |
+|---|---|---|
+| (a) General solo (EXP-048) | 0,8251 | 0,725 |
+| (b) Jerárquica | 0,8208 (−0,4 pp) | 0,717 |
+| (c) Combinador aprendido (validación cruzada de 5) | 0,8277 (+0,27 pp) | 0,733 |
+| (c′) *Diagnóstico:* la misma capa con solo los sesgos de clase, sin especialista | 0,8272 | — |
+
+  - Pesos aprendidos por (c), media de las 5 particiones: los del especialista son pequeños y **negativos**, w = −0,08 / −0,10 / −0,03 / −0,02 (Small car / Truck / Bus / Dump truck), y u = 0,03. Los sesgos son algo mayores: b = −0,19 / −0,09 / +0,05 / +0,03.
+  - (c) frente a (a): gana 8 imágenes y pierde 3, **McNemar exacto p = 0,23**. (c′) frente a (a): gana 8 y pierde 4, p = 0,39.
+  - **Primera ejecución inválida (ISS-019):** con las probabilidades en float32, (c) daba pesos exactamente 0. Se detectó porque el gradiente en 0 no era nulo y se corrigió antes de sacar conclusiones.
+- **Conclusión:**
+  - **Se refuta la idea.** El criterio de éxito se cumple solo nominalmente: (c) supera a (a) por 5 imágenes, sin significación (p = 0,23).
+  - **La ganancia no viene del especialista:** la misma capa sin especialista, con solo los sesgos por clase, da lo mismo (0,8272, 1 imagen menos), y el peso aprendido para el especialista es ligeramente negativo. Es un pequeño reajuste de los sesgos de clase ajustado sobre la validación, que en test no tiene por qué mantenerse.
+  - La jerarquía (b) empeora, porque sustituye la decisión del general dentro del grupo por la del especialista, que es peor (EXP-049).
+  - **No se adopta.** El envío sigue siendo el de EXP-048. Un general de 10 clases reentrenado (opción de IDEA-022) tampoco se justifica, porque la versión sin reentrenar, (b), ya empeora.
 
 ## Registro de cambios (CHG)
 
@@ -1530,6 +1563,11 @@ EXP-021 cambió las paciencias de EarlyStopping (15 → 25) y de ReduceLROnPlate
 - **Fecha:** 2026-10-24. `tools/setup.sh` configuraba `diff.ipynb.textconv` como `python tools/nb_textconv.py`. En Magerit no hay `python` fuera del `.venv`, y el `python3` del sistema es 3.6, donde `nb_textconv.py` falla (`sys.stdout.reconfigure` no existe). Así, `git diff` de un `.ipynb` daba "unable to read files to diff" si no se activaba antes el entorno.
 - **Resolución:** `setup.sh` usa `.venv/bin/python` si existe. Comprobado con `env -i PATH=/usr/bin:/bin git diff xview_recognition.ipynb`.
 
+### ISS-019: El combinador de EXP-050 no aprendía con probabilidades en float32 · resuelta (→ `tools/specialist_combine.py`)
+- **Fecha:** 2026-10-27. En la primera ejecución, (c) daba los 9 pesos exactamente 0, incluso sin regularización y aunque el gradiente de la pérdida en 0 no era nulo (hasta 0,016). Desde otro punto inicial acababa con los 9 pesos iguales.
+- **Causa:** las probabilidades guardadas en los `.npz` están en float32. L-BFGS-B estima el gradiente por diferencias finitas con pasos de ~1e-8, por debajo de la precisión de float32, así que veía un gradiente nulo y se paraba. La prueba previa con un especialista simulado informativo funcionó porque allí los datos se habían pasado a float64 a mano.
+- **Resolución:** `mean_probs` convierte a float64. El combinador se mueve (los pesos de EXP-050) y el resultado de (c) pasa de 0,8251 a 0,8277. Las conclusiones de EXP-050 se sacan solo de la ejecución corregida.
+
 ---
 
 ## Ideas pendientes (backlog)
@@ -1639,13 +1677,13 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Qué era:** estimar con EM las proporciones de clase del test a partir de las probabilidades del modelo y reajustar las predicciones (Saerens et al., 2002).
 - **Por qué se descarta:** adapta el modelo al conjunto de test, aunque sin etiquetas. Además, nace de haber mirado el test (DEC-020). La nota resultante dejaría de medir la generalización.
 
-### IDEA-021: Especialistas de vehículos con 5 clases (4 vehículos + "Other"), por arquitectura · en prueba → EXP-049
+### IDEA-021: Especialistas de vehículos con 5 clases (4 vehículos + "Other"), por arquitectura · probada → EXP-049 (refutada: peor que el general)
 - **Qué:** modelos que distinguen Small car, Truck, Bus, Dump truck y "Other" (el resto de clases juntas), entrenados con todo el train. Las 4 arquitecturas de 112 px × 3 semillas. Propuesta del usuario (2026-10-27), que pidió también comparar arquitecturas para el especialista.
 - **Por qué:** en el ensemble EXP-048, **187 de sus 328 errores de validación (57 %) son confusiones entre esos 4 vehículos**, y dentro del grupo acierta el 76,8 %. Los especialistas para grupos de clases confusas, con una clase "cajón" para el resto, son los de Hinton et al. [R56, §5]. Con la clase "Other", el especialista también opina sobre *si* es un vehículo, no solo sobre *cuál* (lo pidió el usuario).
 - **Riesgo:** el especialista ve las mismas imágenes, con la misma falta de información: borrosas y sin el tamaño real. En [R56] las ganancias fueron modestas. Se estima que corrija el 5-10 % de los errores del grupo (+0,5-1 pp).
 - **Coste:** 12 runs del tamaño de los generales (~4,6 h de GPU en L40S).
 
-### IDEA-022: Combinar el general y el especialista: jerárquica y aprendida (stacking) · en prueba → EXP-050
+### IDEA-022: Combinar el general y el especialista: jerárquica y aprendida (stacking) · probada → EXP-050 (refutada: +0,27 pp no significativo y no debido al especialista)
 - **Qué:**
   - (b) jerárquica: P(vehículo) del general × P(cuál | vehículo) del especialista [R58]. Equivale a un general de 10 clases con los 4 vehículos unidos (idea del usuario), sin reentrenarlo.
   - (c) una capa que aprende a combinar las dos salidas [R57]. Solo se aprenden los términos donde el especialista aporta (sus 4 vehículos y su "Other"); las demás salidas del general pasan sin aprender (petición del usuario).
