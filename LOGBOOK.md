@@ -82,6 +82,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | **EXP-046** | 2026-10-24 | D3-acc | **TTA (4 rotaciones; 4 rotaciones × 5 posiciones) sobre los modelos de EXP-043** | EXP-043 | **0,808** (1 modelo, 20 vistas) / **0,812** (ensemble de 3 + 20 vistas) | 0,819 / 0,822 | `ensembles/EXP-046_*` | ejecutado (confirmado) |
 | EXP-047 | 2026-10-24 | D3-acc | Bagging: 3 CNN a 112 px con muestras bootstrap y su ensemble | EXP-043 | 0,776 (miembro) / 0,789 (ensemble) | 0,776 / 0,790 | `EXP-047_bag_cnn112*` | ejecutado (refutado) |
 | **EXP-048** | 2026-10-27 | D3-acc | **Ensemble heterogéneo de 12 modelos (4 arquitecturas × 3 semillas) con TTA** | EXP-046 (ensemble de 3 CNN + TTA) | **0,825** | 0,835 | `ensembles/EXP-048*` | ejecutado (confirmado) |
+| EXP-049 | 2026-10-27 | D3-acc | Especialistas de vehículos (4 + Other), 4 arquitecturas × 3 semillas | EXP-043/044/045 | — | — | `EXP-049_spec_*` | pendiente |
+| EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | — | — | `ensembles/EXP-050.json` | pendiente |
 
 ---
 
@@ -1016,6 +1018,20 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **La cifra es optimista:** la época de cada miembro se eligió en esta misma validación. Si se mantiene la diferencia de ~2 pp entre validación y test de CHG-036, cabe esperar ~80-81 % en test. Es una estimación, no una medida.
 - **Envío:** `submissions/EXP-048/prediction.zip` (no versionado), con el mismo formato que el `prediction.json` del notebook y la media de los 12 modelos con TTA sobre el test. Las predicciones de test no se han analizado (DEC-020). La nota del challenge queda pendiente.
 
+### EXP-049: Especialistas de vehículos (4 vehículos + Other) con las 4 arquitecturas (IDEA-021)
+- **Fecha:** 2026-10-27 · **Base:** el modelo de 13 clases de cada arquitectura (EXP-043, EXP-045, EXP-044) · **Estado:** pendiente
+- **Cambio:** `class_map='vehicles5'` (CHG-038), el único cambio respecto a cada base. Comprobado contra `experiments.csv`. 3 semillas por arquitectura.
+- **Qué se mide (solo validación):** la accuracy de 5 clases y la accuracy dentro de los vehículos de cada especialista. Es la comparación de arquitecturas que pidió el usuario, como análisis. **El especialista que entra en EXP-050 se fija de antemano: la media de los 12**, no el mejor de ellos (DEC-020).
+
+### EXP-050: General + especialista, jerárquica y aprendida (IDEA-022)
+- **Fecha:** 2026-10-27 · **Base:** EXP-048 (general de 12 modelos con TTA, val acc 0,825) · **Estado:** pendiente
+- **Variantes, fijadas de antemano (DEC-020):**
+  - (a) el general solo;
+  - (b) jerárquica: P(v) = P_general(vehículo) × P_esp(v | vehículo);
+  - (c) combinador aprendido: `z_v = log p_g(v) + w_v log p_s(v) + b_v` y `z_c = log p_g(c) + u log p_s(Other)`, 9 parámetros, L2 = 0,01 fijo, medido con validación cruzada de 5 particiones estratificadas dentro de la validación.
+  - General y especialista con TTA `rot90_shift4`.
+- **Éxito:** (b) o (c) > (a). Si gana (c), para el envío se reajusta con toda la validación.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1423,6 +1439,20 @@ Decisión del usuario, opción (a): un solo modelo con TTA, sin pasar a un ensem
 - Después calcula, solo en validación, el candidato (12 modelos) y los diagnósticos (cada arquitectura sola, y el ensemble sin cada arquitectura). Escribe `experiments/ensembles/EXP-048.json`.
 - Usa `predict_tta` de `experiment_utils` (CHG-036).
 
+### CHG-038: Especialistas con clases agrupadas y combinación con el general (2026-10-27)
+- **`experiment_utils`:**
+  - Clave `class_map` (None por defecto) y `CLASS_GROUPS['vehicles5']`. `group_labels` convierte las 13 etiquetas en Small car, Truck, Bus, Dump truck y Other.
+  - `run_experiment` entrena con esas etiquetas, con las mismas imágenes y el mismo split.
+  - El número de clases deja de estar fijo en 13: `build_model(..., n_classes)`, `CachedSequence(..., n_classes)`, `class_weights(..., n_classes)`, el prior del logit adjustment, y `classification_metrics`, que lo toma de la salida.
+  - El history guarda los nombres de clase reales.
+  - Para los runs de 13 clases no cambia nada. Comprobado: los recuentos agrupados son 3 324 / 2 210 / 1 768 / 1 236 / 10 208 y el modelo sale con 5 clases.
+- **`sweep.py`:**
+  - `SPEC_ARCHS` (la receta de cada arquitectura a 112 px) y `d3acc_spec_<arch>`, que lanza las 3 semillas de una arquitectura.
+  - `eval_specialists` predice con los 12 especialistas, con y sin TTA, y guarda `EXP-049_probs/`; se puede reanudar.
+- **`tools/specialist_combine.py`:** las variantes (a)-(c) de EXP-050, con métricas solo en validación y `--submission {b,c}` para generar el envío.
+  - Verificado con un especialista simulado que copia al general: (b) reproduce (a) hasta 2·10⁻⁸ y la capa aprendida da pesos ≈ 0.
+  - Con un especialista simulado informativo, la capa aprende pesos de 0,6-0,7 y sube la accuracy.
+
 ---
 
 ## Incidencias (ISS)
@@ -1608,6 +1638,20 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 ### IDEA-020: Corregir el cambio de distribución de clases del test con EM · descartada (DEC-020)
 - **Qué era:** estimar con EM las proporciones de clase del test a partir de las probabilidades del modelo y reajustar las predicciones (Saerens et al., 2002).
 - **Por qué se descarta:** adapta el modelo al conjunto de test, aunque sin etiquetas. Además, nace de haber mirado el test (DEC-020). La nota resultante dejaría de medir la generalización.
+
+### IDEA-021: Especialistas de vehículos con 5 clases (4 vehículos + "Other"), por arquitectura · en prueba → EXP-049
+- **Qué:** modelos que distinguen Small car, Truck, Bus, Dump truck y "Other" (el resto de clases juntas), entrenados con todo el train. Las 4 arquitecturas de 112 px × 3 semillas. Propuesta del usuario (2026-10-27), que pidió también comparar arquitecturas para el especialista.
+- **Por qué:** en el ensemble EXP-048, **187 de sus 328 errores de validación (57 %) son confusiones entre esos 4 vehículos**, y dentro del grupo acierta el 76,8 %. Los especialistas para grupos de clases confusas, con una clase "cajón" para el resto, son los de Hinton et al. [R56, §5]. Con la clase "Other", el especialista también opina sobre *si* es un vehículo, no solo sobre *cuál* (lo pidió el usuario).
+- **Riesgo:** el especialista ve las mismas imágenes, con la misma falta de información: borrosas y sin el tamaño real. En [R56] las ganancias fueron modestas. Se estima que corrija el 5-10 % de los errores del grupo (+0,5-1 pp).
+- **Coste:** 12 runs del tamaño de los generales (~4,6 h de GPU en L40S).
+
+### IDEA-022: Combinar el general y el especialista: jerárquica y aprendida (stacking) · en prueba → EXP-050
+- **Qué:**
+  - (b) jerárquica: P(vehículo) del general × P(cuál | vehículo) del especialista [R58]. Equivale a un general de 10 clases con los 4 vehículos unidos (idea del usuario), sin reentrenarlo.
+  - (c) una capa que aprende a combinar las dos salidas [R57]. Solo se aprenden los términos donde el especialista aporta (sus 4 vehículos y su "Other"); las demás salidas del general pasan sin aprender (petición del usuario).
+- **Por qué:** dejar que la probabilidad de cada vehículo, y la de no ser vehículo, dependa de los dos modelos.
+- **Riesgo:** la capa solo puede entrenarse con predicciones sobre imágenes que los modelos no vieron, es decir, con la validación. Por eso tiene 9 parámetros con L2 fijo, y su accuracy se mide con validación cruzada de 5 particiones dentro de la validación.
+- **Éxito:** superar al general solo (0,825).
 
 ---
 
@@ -1817,6 +1861,9 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **[R53]** CeSViMa (UPM). *Guía de usuario de Magerit*: descripción general, ejecución de trabajos, aplicaciones y preguntas frecuentes. https://docs.cesvima.upm.es/magerit/ (consultada el 2026-10-23)
 - **[R54]** Breiman (1996). *Bagging Predictors*. Machine Learning, 24(2), 123-140.
 - **[R55]** Lakshminarayanan, Pritzel, Blundell (2017). *Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles*. NeurIPS. (ensembles de redes con inicializaciones distintas; el bagging no les aporta)
+- **[R56]** Hinton, Vinyals, Dean (2015). *Distilling the Knowledge in a Neural Network*. arXiv:1503.02531. (§5: modelos especialistas para grupos de clases confusas, con una clase "cajón" para el resto)
+- **[R57]** Wolpert (1992). *Stacked Generalization*. Neural Networks, 5(2), 241-259.
+- **[R58]** Yan, Zhang, Piramuthu, Jagadeesh, DeCoste, Di, Yu (2015). *HD-CNN: Hierarchical Deep Convolutional Neural Networks for Large Scale Visual Recognition*. ICCV.
 
 ---
 

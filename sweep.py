@@ -838,6 +838,56 @@ def eval_hetero_ensemble():
         print('  %-34s %.4f / %.4f' % (k, v['val_plain']['acc'], v['val_tta']['acc']), flush=True)
 
 
+SPEC_ARCHS = {'cnn': dict(D3A_FINAL112), 'vgg16_bn': merge_cfg(D3A_FINAL112, arch='vgg16_bn', optimizer={'lr': KNOWN_LR['vgg16']}),
+              'resnet50': merge_cfg(D3A_FINAL112, arch='resnet50', optimizer={'lr': KNOWN_LR['resnet50']}),
+              'inception_v3': merge_cfg(D3A_FINAL112, arch='inception_v3', optimizer={'lr': KNOWN_LR['inception_v3']})}
+
+
+def d3acc_spec(arch, seeds=SEEDS):
+    # EXP-049 (IDEA-021): vehicle specialist with 5 classes (Small car, Truck, Bus, Dump truck, Other: Hinton et al. 2015's
+    # "dustbin" class), trained on the whole training split with the recipe of its architecture at 112 px. The only change
+    # with respect to the 13-class model of the same architecture is class_map='vehicles5'.
+    for seed in seeds:
+        run_isolated(seeded('EXP-049_spec_%s' % arch, seed), 'EXP-049', 'd3acc', 'vehicle specialist (4 vehicles + Other), %s' % arch,
+                     dict(SPEC_ARCHS[arch], seed=seed, class_map='vehicles5'))
+
+
+for _a in SPEC_ARCHS:   # one SLURM job per architecture: sbatch ... slurm/run.sbatch sweep.py d3acc_spec_cnn
+    globals()['d3acc_spec_%s' % _a] = lambda a=_a: d3acc_spec(a)
+
+
+def eval_specialists():
+    # EXP-049/EXP-050: each of the 12 specialists predicts validation and test without and with TTA (rot90_shift4); the
+    # probabilities are cached in experiments/ensembles/EXP-049_probs/<run>.npz (resumable). Within-group metrics on
+    # validation only (DEC-020); the combinations are computed by tools/specialist_combine.py.
+    import keras
+    from experiment_utils import EXP_DIR, MODELS_DIR, classification_metrics, get_data, group_labels, predict_tta
+    from xview_data import load_cache
+    data = get_data(112, True)
+    x, va = data['x'], data['valid']
+    y5, _ = group_labels(data['y'], 'vehicles5')
+    x_test = load_cache('test', 112)
+    out_dir = os.path.join(EXP_DIR, 'ensembles', 'EXP-049_probs')
+    os.makedirs(out_dir, exist_ok=True)
+    for arch in SPEC_ARCHS:
+        for s in SEEDS:
+            r = seeded('EXP-049_spec_%s' % arch, s)
+            path = os.path.join(out_dir, r + '.npz')
+            if os.path.exists(path):
+                print('cached', r, flush=True)
+                continue
+            model = keras.models.load_model(os.path.join(MODELS_DIR, r + '.keras'))
+            probs = {'val_plain': predict_tta(model, x, va, None), 'val_tta': predict_tta(model, x, va, 'rot90_shift4'),
+                     'test_plain': predict_tta(model, x_test, np.arange(len(x_test)), None),
+                     'test_tta': predict_tta(model, x_test, np.arange(len(x_test)), 'rot90_shift4')}
+            np.savez(path, **probs)
+            veh = y5[va] < 4
+            sub = probs['val_tta'][veh][:, :4]
+            print('%-30s 5-class val acc %.4f (TTA) | within vehicles %.4f' % (
+                r, classification_metrics(y5[va], probs['val_tta'])['acc'], np.mean(sub.argmax(1) == y5[va][veh])), flush=True)
+            keras.backend.clear_session()
+
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.

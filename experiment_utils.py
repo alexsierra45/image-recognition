@@ -74,6 +74,7 @@ DEFAULT_CFG = {
     'class_weight': None,     # None | 'inverse' | 'sqrt'
     'oversample': None,       # None | alpha: sample class c with prob proportional to n_c**(1 - alpha) (1 = balanced)
     'bootstrap': False,       # True: train on a bootstrap sample of the training split (bagging, IDEA-015)
+    'class_map': None,        # None | 'vehicles5': the 4 vehicles + 'Other' (specialist, IDEA-021; see CLASS_GROUPS)
     'augment': [],            # subset of ['flip', 'rot90', 'color', 'shiftK', 'rcrop', 'jitter', 'erase'] (see augment_batch)
     'mix': None,              # None | 'mixup' | 'cutmix': mixes images and labels within the batch
     'mix_alpha': 0.2,         # Beta(alpha, alpha) of the mixing proportion
@@ -193,15 +194,15 @@ class CachedSequence(keras.utils.PyDataset):
     """Batches from the uint8 cache, converted to float32 per batch. Returns (x, one_hot, sample_weight)."""
 
     def __init__(self, x, y, idx, batch_size, shuffle, seed, augment=(), sample_w=None, oversample=None, mix=None,
-                 mix_alpha=0.2):
+                 mix_alpha=0.2, n_classes=NUM_CLASSES):
         super().__init__()
-        self.mix, self.mix_alpha = mix, mix_alpha
+        self.mix, self.mix_alpha, self.nc = mix, mix_alpha, n_classes
         self.x, self.y, self.idx, self.bs = x, y, np.asarray(idx), batch_size
         self.shuffle, self.augment, self.sample_w = shuffle, list(augment), sample_w
         self.rng = np.random.default_rng(seed)
         self.p = None
         if oversample is not None:
-            counts = np.bincount(y[self.idx], minlength=NUM_CLASSES).astype(float)
+            counts = np.bincount(y[self.idx], minlength=self.nc).astype(float)
             w = counts[y[self.idx]] ** (-float(oversample))   # per-sample prob ∝ n_c^-alpha -> class prob ∝ n_c^(1-alpha)
             self.p = w / w.sum()
         self.order = self.idx
@@ -221,7 +222,7 @@ class CachedSequence(keras.utils.PyDataset):
         xb = np.asarray(self.x[b], dtype=np.float32)
         if self.augment:
             xb = augment_batch(xb, self.rng, self.augment)
-        yb = keras.utils.to_categorical(self.y[b], NUM_CLASSES).astype(np.float32)
+        yb = keras.utils.to_categorical(self.y[b], self.nc).astype(np.float32)
         wb = self.sample_w[self.y[b]].astype(np.float32) if self.sample_w is not None else np.ones(len(b), np.float32)
         if self.mix:
             xb, yb, wb = mix_batch(xb, yb, wb, self.rng, self.mix, self.mix_alpha)
@@ -276,7 +277,8 @@ def inactive_units(model, x, idx):
 
 def classification_metrics(y_true, probs):
     y_pred = probs.argmax(1)
-    cm = np.zeros((NUM_CLASSES, NUM_CLASSES), dtype=np.int64)
+    n = probs.shape[1]   # 13, or the grouped classes of a specialist (class_map)
+    cm = np.zeros((n, n), dtype=np.int64)
     np.add.at(cm, (y_true, y_pred), 1)
     recall = np.diag(cm) / np.maximum(cm.sum(1), 1)
     loss = float(-np.mean(np.log(np.clip(probs[np.arange(len(y_true)), y_true], 1e-7, 1.0))))
@@ -284,9 +286,9 @@ def classification_metrics(y_true, probs):
             'recall': recall.tolist(), 'cm': cm.tolist(), 'loss': loss}
 
 
-def class_weights(y_train, mode):
-    counts = np.bincount(y_train, minlength=NUM_CLASSES).astype(float)
-    w = len(y_train) / (NUM_CLASSES * counts)          # inverse frequency: n_total / (n_classes * n_c)
+def class_weights(y_train, mode, n_classes=NUM_CLASSES):
+    counts = np.bincount(y_train, minlength=n_classes).astype(float)
+    w = len(y_train) / (n_classes * counts)          # inverse frequency: n_total / (n_classes * n_c)
     if mode == 'sqrt':
         w = np.sqrt(w)
     elif mode != 'inverse':
@@ -317,7 +319,7 @@ class LogitAdjustedCE(keras.losses.Loss):
         return {**super().get_config(), 'log_prior': self.log_prior, 'tau': self.tau, 'label_smoothing': self.label_smoothing}
 
 
-def build_model(cfg, data):
+def build_model(cfg, data, n_classes=NUM_CLASSES):
     """Dispatch on cfg['arch']: the dense network of deliveries 1-2 (unchanged) or a CNN (delivery 3)."""
     if cfg['arch'] == 'mlp':
         return _build_mlp(cfg, data)
@@ -340,7 +342,7 @@ def build_model(cfg, data):
     if cfg['head_dropout']:
         x = layers.Dropout(cfg['head_dropout'])(x)
     reg = regularizers.l2(cfg['l2']) if cfg['l2'] else None
-    out = layers.Dense(NUM_CLASSES, activation='softmax', kernel_regularizer=reg, dtype='float32')(x)
+    out = layers.Dense(n_classes, activation='softmax', kernel_regularizer=reg, dtype='float32')(x)
     return keras.Model(inp, out)
 
 
@@ -457,6 +459,19 @@ def csv_lock(timeout=600):
         os.rmdir(lock)
 
 
+# Grouped labels for specialists (IDEA-021): the listed classes keep their own label, every other class becomes `other`
+CLASS_GROUPS = {'vehicles5': (['Small car', 'Truck', 'Bus', 'Dump truck'], 'Other')}
+
+
+def group_labels(y, class_map):
+    """y (13-class indices) -> labels of CLASS_GROUPS[class_map], and the new class names."""
+    keep, other = CLASS_GROUPS[class_map]
+    m = np.full(NUM_CLASSES, len(keep))
+    for i, c in enumerate(keep):
+        m[CLASS_NAMES.index(c)] = i
+    return m[np.asarray(y)], keep + [other]
+
+
 def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     """Train one configuration, select the best epoch on validation (cfg['monitor']), log everything."""
     cfg = merge_cfg(DEFAULT_CFG, **cfg)
@@ -467,21 +482,25 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     keras.utils.set_random_seed(cfg['seed'])  # python, numpy and TF seeds
     data = get_data(cfg['res'], cfg['stratify'])
     x, y, tr, va = data['x'], data['y'], data['train'], data['valid']
+    class_names = CLASS_NAMES
+    if cfg['class_map']:   # specialist: grouped labels, same images and split (IDEA-021)
+        y, class_names = group_labels(y, cfg['class_map'])
+    nc = len(class_names)
     if cfg['bootstrap']:   # N draws with replacement (~63.2 % unique images); own RNG stream, the rest of the run is unchanged
         tr = np.random.default_rng([cfg['seed'], 2]).choice(tr, size=len(tr), replace=True)
 
-    model = build_model(cfg, data)
+    model = build_model(cfg, data, nc)
     if cfg['loss'] == 'logit_adjust':
-        prior = np.bincount(y[tr], minlength=NUM_CLASSES) / len(tr)
+        prior = np.bincount(y[tr], minlength=nc) / len(tr)
         loss = LogitAdjustedCE(np.log(prior), cfg['la_tau'], cfg['label_smoothing'])
     elif cfg['label_smoothing']:
         loss = keras.losses.CategoricalCrossentropy(label_smoothing=cfg['label_smoothing'])
     else:
         loss = 'categorical_crossentropy'
     model.compile(optimizer=build_optimizer(cfg['optimizer']), loss=loss, metrics=['accuracy'])
-    sw = class_weights(y[tr], cfg['class_weight']) if cfg['class_weight'] else None
+    sw = class_weights(y[tr], cfg['class_weight'], nc) if cfg['class_weight'] else None
     train_seq = CachedSequence(x, y, tr, cfg['batch_size'], True, cfg['seed'], cfg['augment'], sw, cfg['oversample'],
-                               cfg['mix'], cfg['mix_alpha'])
+                               cfg['mix'], cfg['mix_alpha'], n_classes=nc)
 
     mon = cfg['monitor']
     mode = 'min' if mon == 'val_loss' else 'max'
@@ -517,7 +536,7 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     with open(os.path.join(HISTORY_DIR, run_id + '.json'), 'w') as ofs:
         json.dump({'id': run_id, 'exp_id': exp_id, 'phase': phase, 'change': change, 'config': cfg, 'history': hist,
                    'best_epoch': best + 1, 'val': val, 'train': {k: trn[k] for k in ('acc', 'mean_recall', 'recall', 'loss')},
-                   'class_names': CLASS_NAMES}, ofs, indent=1)
+                   'class_names': class_names}, ofs, indent=1)
     with csv_lock():   # ISS-016: several SLURM jobs may finish at once; the read-modify-write must not interleave
         rows = []
         if os.path.exists(CSV_PATH):
