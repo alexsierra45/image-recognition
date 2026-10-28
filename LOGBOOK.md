@@ -1240,6 +1240,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Hipótesis:** saltarse bloques residuales al azar durante el entrenamiento (con probabilidad que crece linealmente hasta 0,2 en el último de los 24) regulariza como un ensemble implícito de redes de distinta profundidad [Huang et al. 2016, R76]. Es el regularizador estándar al ajustar ViT [R64]. Debería retrasar la memorización y subir la accuracy de validación.
 - **Cambio:** `drop_path=0.2` (CHG-042); todo lo demás igual que la base.
 - **Fundamento:** [R76], [R64]. El valor 0,2 es heurístico (habitual en ViT-L), sin barrido.
+- **Ejecución:** el primer envío (trabajo 1351297) falló a los 49 s por ISS-022; se repite con CHG-043.
 - **Coste:** como EXP-061.
 - **Resultados:** pendiente.
 
@@ -1715,6 +1716,10 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 - `tools/ensemble_eval.py`: cada miembro lee la caché de su propia resolución (112 px las CNN, 224 px los ViT). El split no depende de la resolución (`split_indices` solo usa las etiquetas), así que las predicciones se pueden promediar.
 - `sweep.py`: `d4_vit_lr` (EXP-061), `d4_vit_dp` (EXP-062) y `eval_d4_ensembles` (EXP-063).
 
+### CHG-043: Drop path correcto para DINOv2 / DINOv3 (2026-10-28)
+- Resuelve ISS-022. `architectures.py` sustituye `build` y `call` de `DINOV2DropPath` y `DINOV3DropPath` (parche en el proyecto; el paquete instalado no se toca). La forma del ruido es `(batch dinámico, 1, 1)` y la máscara es `floor(keep + U[0, 1))`, escalada por 1 / keep [R76]. Hay un `SeedGenerator` por capa, sembrado por `keras.utils.set_random_seed`.
+- Comprobado en CPU dentro de un `tf.function` con tasa 0,5: salidas solo 0 o 2, el 52,4 % de las muestras se anulan, y en inferencia la capa es la identidad.
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
@@ -1802,6 +1807,9 @@ EXP-021 cambió las paciencias de EarlyStopping (15 → 25) y de ReduceLROnPlate
 
 ### ISS-021: `bn_mode='frozen'` no tenía efecto durante el fine-tuning · resuelta (→ CHG-041)
 Detectada porque EXP-057 salió idéntico a EXP-055_resnet50, época a época. `architectures._call_backbone` llamaba al backbone con `training=False` al construir el modelo funcional, como en la guía de Keras [R70]. Pero en Keras 3 el modelo funcional vuelve a inyectar en cada capa el `training` de la llamada exterior (`keras/src/models/functional.py`, `operation_fn`), y `fit` pasa `training=True`. El `training=False` solo funcionaba con el backbone congelado, porque una BatchNorm con `trainable=False` ya va en modo inferencia. Afecta solo a EXP-057: las sondas (EXP-052, EXP-054) se calculan en inferencia y el resto de runs usa `bn_mode='train'`.
+
+### ISS-022: El drop path de DINOv2 / DINOv3 en keras-hub 0.25.1 no funcionaba · resuelta (→ CHG-043)
+EXP-062 (trabajo 1351297) falló a los 49 s: `DINOV3DropPath` fija la forma del ruido en `build` con el tamaño de batch estático (`None` en el grafo de `fit`) y `random.uniform` no acepta `None`. Al leer el código salió un segundo bug, más grave: no hay `floor`, así que la capa no se salta ninguna rama residual, sino que la multiplica por ruido uniforme en [1, 1 / keep]. Eso no es stochastic depth [R76]. `DINOV2DropPath` tiene el mismo código. No afecta a ningún run anterior: las capas solo existen con `drop_path_rate > 0`, y hasta EXP-062 siempre era 0.
 
 ## Ideas pendientes (backlog)
 

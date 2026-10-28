@@ -1,0 +1,67 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n3.hpc.lan job=1351297 gres=0 commit=c6fb7f9 start=2026-10-28T12:53:46+00:00
+cmd: python sweep.py d4_vit_dp
+name, memory.total [MiB], driver_version
+NVIDIA A100-PCIE-40GB, 40960 MiB, 545.23.08
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793192031.395005    8273 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793192036.698042    8273 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+==== d4_vit_dp ====
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793192049.145265    8305 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793192054.481346    8305 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(None, 224, 224, 3))
+  warnings.warn(msg)
+Traceback (most recent call last):
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1065, in <module>
+    run_experiment(*json.loads(sys.argv[2]))
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/experiment_utils.py", line 535, in run_experiment
+    h = model.fit(train_seq, epochs=cfg['epochs'], callbacks=callbacks, verbose=verbose)
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 122, in error_handler
+    raise e.with_traceback(filtered_tb) from None
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras_hub/src/models/dinov3/dinov3_layers.py", line 976, in call
+    x = layer(
+        x,
+    ...<3 lines>...
+        training=training,
+    )
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras_hub/src/models/dinov3/dinov3_layers.py", line 832, in call
+    self.drop_path(hidden_states, training=training) + residual
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras_hub/src/models/dinov3/dinov3_layers.py", line 529, in call
+    random_tensor = random.uniform(self.noise_shape, dtype=inputs.dtype)
+TypeError: Exception encountered when calling DINOV3DropPath.call().
+
+[1mFailed to convert elements of (None, 1, 1) to Tensor. Consider casting elements to a supported type. See https://www.tensorflow.org/api_docs/python/tf/dtypes for supported TF dtypes.[0m
+
+Arguments received by DINOV3DropPath.call():
+  • inputs=tf.Tensor(shape=(None, None, 1024), dtype=float32)
+  • training=True
+Traceback (most recent call last):
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1071, in <module>
+    globals()[name]()
+    ~~~~~~~~~~~~~~~^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1035, in d4_vit_dp
+    run_isolated('EXP-062_dinov3_l_web_dp0.2', 'EXP-062', 'd4', 'EXP-060_dinov3_l_web with drop_path 0.2',
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 merge_cfg(D4_VIT, arch='dinov3_l_web', batch_size=32, drop_path=0.2))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 41, in run_isolated
+    subprocess.run([sys.executable, os.path.abspath(__file__), '--one', json.dumps([run_id, exp_id, phase, change, cfg, notes])],
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   check=True)
+                   ^^^^^^^^^^^
+  File "/media/apps/avx512-2021/software/Python/3.13.5-GCCcore-14.3.0/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/bin/python', '/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py', '--one', '["EXP-062_dinov3_l_web_dp0.2", "EXP-062", "d4", "EXP-060_dinov3_l_web with drop_path 0.2", {"res": 224, "norm": "raw", "input_relu": false, "hidden": [], "epochs": 60, "monitor": "val_accuracy", "es_patience": 10, "rlr_patience": 4, "activation": "leaky_relu", "leaky_alpha": 0.3, "optimizer": {"name": "adam", "lr": 3e-05, "beta_1": 0.95, "beta_2": 0.999, "epsilon": 1e-08, "amsgrad": true, "clipnorm": 1.0, "momentum": 0.0, "nesterov": false, "weight_decay": 0.0}, "batch_size": 32, "bn": null, "augment": ["rot90", "shift7"], "arch": "dinov3_l_web", "conv_blocks": [32, 64, 128, 256, 512], "convs_per_block": 2, "kernel": 3, "downsample": "max", "head": "gap", "eval_batch_size": 128, "weights": "imagenet", "seed": 1, "drop_path": 0.2}, ""]']' returned non-zero exit status 1.
+srun: error: r2n3: task 0: Exited with exit code 1
+end=2026-10-28T12:54:34+00:00 exit=1

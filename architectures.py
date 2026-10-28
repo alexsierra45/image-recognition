@@ -154,6 +154,29 @@ def preset_path(preset):
     return os.path.join(root, max((v for v in os.listdir(root) if v.isdigit()), key=int))
 
 
+def _drop_path_build(self, input_shape):
+    self.seed_generator = keras.random.SeedGenerator()   # seeded by keras.utils.set_random_seed (python RNG)
+
+
+def _drop_path_call(self, inputs, training=None):
+    """Stochastic depth (Huang et al. 2016): each sample skips the residual branch with probability rate; kept ones are
+    scaled by 1 / keep. ISS-022: keras-hub 0.25.1 fixes the noise shape at build time (fails with an unknown batch) and has
+    no floor, so it multiplied by noise in [1, 1 / keep] instead of dropping anything."""
+    if not training or self.rate == 0.0:
+        return inputs
+    keep = 1.0 - self.rate
+    shape = (ops.shape(inputs)[0],) + (1,) * (len(inputs.shape) - 1)
+    mask = ops.floor(keep + keras.random.uniform(shape, dtype=inputs.dtype, seed=self.seed_generator))
+    return inputs / keep * mask
+
+
+from keras_hub.src.models.dinov2.dinov2_layers import DINOV2DropPath  # noqa: E402
+from keras_hub.src.models.dinov3.dinov3_layers import DINOV3DropPath  # noqa: E402
+
+for _cls in (DINOV2DropPath, DINOV3DropPath):   # the layers only exist when drop_path_rate > 0: no effect on other runs
+    _cls.build, _cls.call = _drop_path_build, _drop_path_call
+
+
 def hub(name, x, res, bn_mode='train', drop_path=0.0):
     """keras-hub Vision Transformer with its pre-trained weights; the feature is the class token of the last layer.
     drop_path > 0: stochastic depth, passed to the backbone config (DINOv2 / DINOv3 grow it linearly with depth)."""
