@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 4 (2026-10-28):** fine-tuning ejecutado en 13 backbones (EXP-055..060, 1 semilla). **Mejor modelo único: DINOv3-L web, 0,853 / 0,869 (EXP-060)**, por encima del ensemble de la entrega 3 (0,825). CNN: EfficientNetV2-S y ConvNeXt-T 0,832; ResNet50 0,822 (+1,7 pp sobre desde cero); VGG16 0,823 con lr 1e-4. BN adaptada > congelada (EXP-057); LP-FT no ayuda (EXP-056); satélite < web también con fine-tuning (−2,5 pp, IDEA-027). Siguiente: regularizar los ViT, que tocan techo en la época 7; ensemble de los mejores con TTA; el notebook y el `prediction.zip` de la entrega 4 |
+| Próximo paso | **Entrega 4 (2026-10-28):** fine-tuning de 13 backbones + regularización + ensembles (EXP-055..063, 1 semilla). **Mejor modelo único: DINOv3-L web con stochastic depth 0,2, 0,857 / 0,880 (EXP-062)**; mejor ensemble: DINOv3-L web + DINOv2-B con TTA, 0,859 / 0,881 (EXP-063). La TTA no ayuda a DINOv3; lr 1e-5 no mejora (EXP-061). Siguiente: elegir el modelo de la entrega 4, reentrenarlo con train + validación (como EXP-051), el `prediction.zip`, el notebook y el informe conjunto |
 
 ## Índice de experimentos
 
@@ -94,8 +94,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-058 | 2026-10-28 | D4 | VGG16 ImageNet con lr 1e-4 | EXP-055_vgg16 | 0,823 / 0,842 | +8,2 pp | `experiments.csv` | ejecutado |
 | EXP-059 | 2026-10-28 | D4 | DenseNet121, EfficientNetV2-S y ConvNeXt-T con ImageNet, receta de EXP-055_resnet50 | EXP-055_resnet50 | EfficientNetV2-S 0,832 / 0,859; ConvNeXt-T 0,832 / 0,855; DenseNet121 0,827 / 0,834 | +0,5 a +1,0 pp | `experiments.csv` | ejecutado |
 | EXP-060 | 2026-10-28 | D4 | Fine-tuning de ViT-B/16, DINOv2-B y DINOv3-L web / satélite a 224 px, lr 3e-5 | EXP-055_resnet50 (referencia, no un solo factor) | **DINOv3-L web 0,853 / 0,869**; DINOv2-B 0,841 / 0,867; DINOv3-L satélite 0,828 / 0,840; ViT-B 0,823 / 0,851 | web +3,1 pp sobre ResNet50; satélite −2,5 pp frente al web | `experiments.csv` | ejecutado (mejor modelo único del proyecto) |
-| EXP-061 | 2026-10-28 | D4 | DINOv3-L web con lr 1e-5 | EXP-060_dinov3_l_web | pendiente | — | `experiments.csv` | enviado |
-| EXP-062 | 2026-10-28 | D4 | DINOv3-L web con stochastic depth 0,2 | EXP-060_dinov3_l_web | pendiente | — | `experiments.csv` | enviado |
+| EXP-061 | 2026-10-28 | D4 | DINOv3-L web con lr 1e-5 | EXP-060_dinov3_l_web | 0,848 / 0,869 / 0,561 | −0,6 pp (ruido) | `experiments.csv` | ejecutado (no mejora) |
+| EXP-062 | 2026-10-28 | D4 | DINOv3-L web con stochastic depth 0,2 | EXP-060_dinov3_l_web | **0,857 / 0,880 / 0,597** | +0,3 pp acc, +1,1 pp mean recall, +5 pp min recall; train final 0,953 (base 0,999) | `experiments.csv` | ejecutado (mejor modelo único) |
 | EXP-063 | 2026-10-28 | D4 | Ensembles de los modelos con fine-tuning + TTA rot90_shift4 (solo validación) | EXP-060_dinov3_l_web | DINOv3 web + TTA 0,852 / 0,865; **DINOv3 web + DINOv2-B 0,859 / 0,881**; 10 modelos 0,857 / 0,877 | TTA −0,1 pp; ensemble de 2 +0,6 pp | `experiments/ensembles/EXP-063_*.json` | ejecutado |
 
 ---
@@ -1233,16 +1233,19 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Cambio:** lr 1e-5; todo lo demás igual (224 px, batch 32, ≤ 60 épocas, paciencia 10 / 4).
 - **Fundamento:** [R60] (el fine-tuning deforma las features preentrenadas más cuanto más se aleja de ellas); la elección de 1e-5 es heurística.
 - **Coste:** ~2-4 h en una A100 (376 s por época); límite de 7 h.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajo 1351296 (COMPLETED, 1 h 41 min, A100 r2n2).
+- **Resultados (validación):** 0,848 / 0,869 / 0,561, mejor época 7 de 17 (la base: 0,853 / 0,869 / 0,548, también en la 7). Train 0,941 en la mejor época y 0,993 al final.
+- **Conclusión:** no mejora (−0,6 pp, dentro del ruido de una semilla). La lr menor solo retrasa la memorización (train 0,99 en la época 14 en vez de la 12): no cambia hacia dónde va el ajuste. Se descarta.
 
 ### EXP-062: DINOv3-L web con stochastic depth 0,2
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-060_dinov3_l_web · **Estado:** enviado (`sweep.py d4_vit_dp`)
 - **Hipótesis:** saltarse bloques residuales al azar durante el entrenamiento (con probabilidad que crece linealmente hasta 0,2 en el último de los 24) regulariza como un ensemble implícito de redes de distinta profundidad [Huang et al. 2016, R76]. Es el regularizador estándar al ajustar ViT [R64]. Debería retrasar la memorización y subir la accuracy de validación.
 - **Cambio:** `drop_path=0.2` (CHG-042); todo lo demás igual que la base.
 - **Fundamento:** [R76], [R64]. El valor 0,2 es heurístico (habitual en ViT-L), sin barrido.
-- **Ejecución:** el primer envío (trabajo 1351297) falló a los 49 s por ISS-022; se repite con CHG-043.
+- **Ejecución:** el primer envío (trabajo 1351297) falló a los 49 s por ISS-022; repetido con CHG-043 (trabajo 1351299, COMPLETED, 2 h 14 min, A100 r2n2).
 - **Coste:** como EXP-061.
-- **Resultados:** pendiente.
+- **Resultados (validación):** **0,857 / 0,880 / 0,597**, mejor época 13 de 23 (base: 0,853 / 0,869 / 0,548 en la 7). Train 0,900 en la mejor época y 0,953 al final (base: 0,999).
+- **Conclusión:** el regularizador hace lo esperado sobre el sobreajuste: train se queda en 0,95 en vez de 1,00 y la curva de validación se mantiene plana (~0,852) en vez de oscilar. En accuracy, +0,3 pp (ruido); en mean recall, +1,1 pp; y el min recall sube 5 pp (0,548 → 0,597). Es el mejor modelo único del proyecto. Una semilla: lo sólido es la reducción del hueco train-validación, no la diferencia de accuracy.
 
 ### EXP-063: Ensembles de los modelos con fine-tuning, con TTA
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-060_dinov3_l_web sin TTA (0,853) · **Estado:** enviado (`sweep.py eval_d4_ensembles`)
