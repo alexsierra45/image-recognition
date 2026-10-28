@@ -976,7 +976,9 @@ def d4_lpft():
 
 def d4_bnfrozen():
     # EXP-057: EXP-055_resnet50 with the BatchNorm layers kept in inference mode (ImageNet statistics) while fine-tuning
-    run_isolated('EXP-057_resnet50_bnfrozen', 'EXP-057', 'd4', 'EXP-055_resnet50 with bn_mode frozen',
+    # ISS-021: the first run (EXP-057_resnet50_bnfrozen) was identical to EXP-055_resnet50 (bn_mode had no effect); kept in
+    # experiments.csv as invalid, the fixed run has a new id
+    run_isolated('EXP-057_resnet50_bnfrozen_fix', 'EXP-057', 'd4', 'EXP-055_resnet50 with bn_mode frozen (BN trainable=False, ISS-021)',
                  merge_cfg(D3A_FINAL112, arch='resnet50', bn_mode='frozen', optimizer={'lr': KNOWN_LR['resnet50']}, **D4_PRE))
 
 

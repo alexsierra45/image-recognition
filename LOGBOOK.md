@@ -88,9 +88,9 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-052 | 2026-10-28 | D4 | Sondas lineales sobre features congeladas: por profundidad (ResNet50, VGG16; ImageNet frente a pesos aleatorios) y features finales de 10 backbones | — (sin entrenamiento de red) | mejor tap ResNet50 etapa 4: 0,729 / 0,744; mejor final DINOv3-L web 0,731 / 0,752; DINOv3-L satélite 0,667 | — | `experiments/probes/EXP-052.json` | ejecutado |
 | EXP-053 | 2026-10-28 | D4 | Huella del reescalado: espectro radial de cada recorte como pista del tamaño real | — | 0,351 (8 cifras por imagen; mayoritaria 0,191) | — | `experiments/probes/EXP-053.json` | ejecutado (hay señal, pero no ordena los vehículos por tamaño) |
 | EXP-054 | 2026-10-28 | D4 | CLIP ViT-B/16: zero-shot y sonda lineal | — | zero-shot 0,164-0,216; sonda lineal 0,709 | — | `experiments/probes/EXP-054.json` | ejecutado (zero-shot ≈ clase mayoritaria) |
-| EXP-055 | 2026-10-28 | D4 | VGG16, ResNet50 e InceptionV3 con pesos de ImageNet y fine-tuning completo, misma receta y lr que desde cero | EXP-044 / EXP-045, semilla 1 | pendiente | — | `experiments.csv` | preparado |
-| EXP-056 | 2026-10-28 | D4 | LP-FT en ResNet50: primero la cabeza (backbone congelado), después todo con lr / 10 | EXP-055_resnet50 | pendiente | — | `experiments.csv` | preparado |
-| EXP-057 | 2026-10-28 | D4 | ResNet50 con fine-tuning y BatchNorm congelada (estadísticas de ImageNet) | EXP-055_resnet50 | pendiente | — | `experiments.csv` | preparado |
+| EXP-055 | 2026-10-28 | D4 | VGG16, ResNet50 e InceptionV3 con pesos de ImageNet y fine-tuning completo, misma receta y lr que desde cero | EXP-044 / EXP-045, semilla 1 | ResNet50 **0,822** / 0,836 (desde cero 0,805); InceptionV3 0,819 / 0,845 (0,813); VGG16 0,741 / 0,732 (VGG16-BN desde cero 0,807) | ResNet50 +1,7 pp en 23 épocas frente a 60 | `experiments.csv` | ejecutado |
+| EXP-056 | 2026-10-28 | D4 | LP-FT en ResNet50: primero la cabeza (backbone congelado), después todo con lr / 10 | EXP-055_resnet50 | solo cabeza 0,728; LP-FT 0,807 / 0,826 | −1,5 pp frente a fine-tuning directo | `experiments.csv` | ejecutado (no mejora) |
+| EXP-057 | 2026-10-28 | D4 | ResNet50 con fine-tuning y BatchNorm congelada (estadísticas de ImageNet) | EXP-055_resnet50 | primer run inválido (ISS-021: idéntico a la base); repetición pendiente | — | `experiments.csv` | inválido, por repetir |
 
 ---
 
@@ -1144,7 +1144,21 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Fundamento:** [R12] (transferibilidad e inicialización), [R59] (el fine-tuning transfiere mejor que la sonda lineal). Riesgo: una lr pensada para entrenar desde cero puede ser demasiado alta para ajustar pesos preentrenados (sobre todo la de VGG16, 1e-3, sin BN); EXP-056 prueba una lr 10 veces menor. Además, 112 px es la mitad de la resolución del preentreno: los objetos se ven a otra escala que en ImageNet.
 - **Coste:** 3 trabajos, ~30 min cada uno en la GPU que toque.
 - **Éxito:** ≥ +1 pp de val accuracy sobre su run desde cero, o la misma accuracy en claramente menos épocas.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1350829 (ResNet50, 25 min), 1350830 (VGG16, 31 min) y 1350831 (InceptionV3, 39 min), todos COMPLETED, en A100 (r2n1, r2n2).
+- **Resultados (validación; accuracy / mean recall / min recall; entre paréntesis, el run desde cero de la semilla 1):**
+
+  | | preentrenado | desde cero | mejor época | 1.ª época con ≥ 0,78 | época 1 |
+  |---|---|---|---|---|---|
+  | ResNet50 | **0,822** / 0,836 / 0,548 | 0,805 / 0,812 / 0,498 | 23 (60) | 14 (47) | 0,607 (0,081) |
+  | InceptionV3 | 0,819 / **0,845** / 0,557 | 0,813 / 0,823 / 0,525 | 47 (59) | 12 (51) | 0,663 (0,171) |
+  | VGG16 | 0,741 / 0,732 / 0,453 | 0,191 (colapso); VGG16-BN 0,807 | 83 (67) | — | 0,335 (0,177) |
+
+- **Conclusión:**
+  - **ResNet50:** +1,7 pp de accuracy y +2,4 pp de mean recall, en menos de la mitad de épocas. Es por encima de la σ entre semillas de EXP-044 (~0,7 pp), pero con una sola semilla. Es el mejor modelo único sin TTA del proyecto (antes, VGG16-BN 0,807).
+  - **InceptionV3:** +0,6 pp de accuracy, dentro del ruido, pero +2,1 pp de mean recall y llega a 0,78 cuatro veces antes.
+  - **En los dos, la ventaja más clara es la velocidad:** a la época 1 ya están en 0,61-0,66, donde desde cero estaban en 0,08-0,17. El preentreno actúa sobre todo como una buena inicialización [R12], como predecía EXP-052.
+  - **VGG16 sin BN:** con ImageNet ya no colapsa (desde cero, con lr 1e-3, se quedaba en la clase mayoritaria), pero se queda en 0,741 con train 0,879: está infraajustado. Interpretación, sin probar: lr 1e-3 es demasiado alta para pesos preentrenados sin BN y los destruye al principio (época 1: 0,335). Lo directo es repetirlo con lr 1e-4.
+  - **El sobreajuste sube:** train 0,971 en ResNet50 (0,935 desde cero) e InceptionV3 0,998.
 
 ### EXP-056: LP-FT en ResNet50: primero la cabeza, después toda la red
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-055_resnet50 · **Estado:** preparado (`sweep.py d4_lpft`)
@@ -1152,7 +1166,11 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Cambio:** dos etapas. (1) `EXP-056_resnet50_lp`: backbone congelado, solo la Dense(13), lr 1e-3, ≤ 30 épocas (paciencia 10 / 4). (2) `EXP-056_resnet50_lpft`: toda la red desde ese modelo (`init_from`), lr 3e-5 (la de EXP-055 entre 10). Son dos factores juntos (el orden y la lr): es la receta de [R60] completa, y así se dice.
 - **Fundamento:** [R60]; la lr pequeña al descongelar es la recomendación de [R70]. La etapa 1 sirve además de comprobación: debe quedar cerca de la sonda de EXP-052 (ResNet50 final, 0,676, a 224 px y sin augmentation).
 - **Coste:** 1 trabajo, ~45 min.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajo 1350832 (COMPLETED, 39 min, A100 r2n2).
+- **Resultados (validación):**
+  - **Etapa 1, solo la cabeza:** 0,728 / 0,729 en la época 20 de 30, con train 0,772. Es más que la sonda de EXP-052 (0,676 a 224 px, sin augmentation), así que 112 px y las rotaciones no perjudican a las features congeladas.
+  - **LP-FT:** 0,807 / 0,826 / 0,516, mejor época 38, train 0,999. Frente al fine-tuning directo (EXP-055_resnet50: 0,822 / 0,836), **−1,5 pp**. Empieza mucho más arriba (0,716 en la época 1, ≥ 0,78 en la 4), pero se estanca y sobreajusta más.
+- **Conclusión:** la hipótesis no se confirma en este caso. [R60] muestra la ventaja de LP-FT sobre todo fuera de distribución; aquí train y validación vienen de la misma distribución. Además se cambiaron dos cosas a la vez (el orden y la lr / 10): una lr 10 veces menor puede ser la que deja a la red más pegada a ImageNet y más dispuesta a memorizar. No se sigue con LP-FT; la receta es fine-tuning directo.
 
 ### EXP-057: Fine-tuning de ResNet50 con BatchNorm congelada
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-055_resnet50 · **Estado:** preparado (`sweep.py d4_bnfrozen`)
@@ -1160,6 +1178,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Cambio:** `bn_mode='frozen'` (la base se llama con `training=False`); todo lo demás igual que EXP-055_resnet50.
 - **Fundamento:** [R66, R70].
 - **Coste:** 1 trabajo, ~30 min.
+- **Primer run inválido (trabajo 1350833, COMPLETED, 25 min):** `EXP-057_resnet50_bnfrozen` salió idéntico a EXP-055_resnet50 en todas las métricas y en el historial, época a época: `bn_mode='frozen'` no tenía efecto (ISS-021). La fila se queda en `experiments.csv`, pero no es un resultado.
+- **Repetición:** `EXP-057_resnet50_bnfrozen_fix`, con la corrección de ISS-021 (las BatchNorm con `trainable=False`, lo que también congela gamma y beta, como en [R70]). Pendiente de autorización.
 - **Resultados:** pendiente.
 
 ## Registro de cambios (CHG)
@@ -1617,6 +1637,10 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 - **DINOv3 (añadido el 2026-10-28):** `HUB` incluye `dinov3_l_web` (LVD-1689M) y `dinov3_l_sat` (SAT-493M), dos ViT-L/16 de 303 M de parámetros con la misma arquitectura [R75]. La normalización de todos los presets de `HUB` se lee ahora de su `image_converter.json`: la versión de satélite tiene media y desviación propias. Están en la lista final de EXP-052. Aún no se ha probado su fine-tuning.
 - **Herramientas de exploración:** `tools/layer_probe.py` (EXP-052), `tools/scale_fingerprint.py` (EXP-053) y `tools/clip_zeroshot.py` (EXP-054).
 
+### CHG-041: BatchNorm congelada con `trainable=False` (2026-10-28)
+- Resuelve ISS-021. Con `bn_mode='frozen'`, `_call_backbone` pone `trainable=False` en todas las `BatchNormalization` del backbone antes de llamarlo. En Keras 3 eso las pone en modo inferencia (estadísticas de ImageNet) y congela también gamma y beta, como en la guía de Keras [R70]. Comprobado en CPU con ResNet50 a 64 px: tras un paso de entrenamiento no cambian ni las medias móviles ni gamma (con `'train'`, sí), y los pesos entrenables bajan de 214 a 108.
+- `sweep.py d4_bnfrozen` usa un id nuevo (`EXP-057_resnet50_bnfrozen_fix`) para no pisar la fila inválida.
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
@@ -1701,6 +1725,9 @@ EXP-021 cambió las paciencias de EarlyStopping (15 → 25) y de ReduceLROnPlate
 
 ### ISS-020: La normalización de entrada de la entrega 3 no vale para pesos de ImageNet · resuelta (→ CHG-040)
 `build_model` escalaba la entrada a [0, 1] (`norm='scale'`) para todas las arquitecturas. Era correcto desde cero, pero cada checkpoint de ImageNet espera la normalización con que se entrenó (VGG16 y ResNet50: BGR con la media restada, en [0, 255]; InceptionV3: [−1, 1]; DenseNet: media y desviación de ImageNet). Con [0, 1], las features preentrenadas empezarían degradadas y el transfer learning se infravaloraría. Resolución: los modelos preentrenados usan `norm='raw'` y su `ChannelAffine` (CHG-040), verificada contra el `preprocess_input` oficial.
+
+### ISS-021: `bn_mode='frozen'` no tenía efecto durante el fine-tuning · resuelta (→ CHG-041)
+Detectada porque EXP-057 salió idéntico a EXP-055_resnet50, época a época. `architectures._call_backbone` llamaba al backbone con `training=False` al construir el modelo funcional, como en la guía de Keras [R70]. Pero en Keras 3 el modelo funcional vuelve a inyectar en cada capa el `training` de la llamada exterior (`keras/src/models/functional.py`, `operation_fn`), y `fit` pasa `training=True`. El `training=False` solo funcionaba con el backbone congelado, porque una BatchNorm con `trainable=False` ya va en modo inferencia. Afecta solo a EXP-057: las sondas (EXP-052, EXP-054) se calculan en inferencia y el resto de runs usa `bn_mode='train'`.
 
 ## Ideas pendientes (backlog)
 

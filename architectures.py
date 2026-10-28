@@ -126,8 +126,14 @@ def vgg16_bn(x, cfg):
 
 
 def _call_backbone(base, x, bn_mode):
-    # bn_mode 'frozen': the backbone always runs in inference mode, so its BatchNorm layers keep the ImageNet statistics
-    # also while its weights are fine-tuned (Keras transfer-learning guide); 'train': they adapt to the new domain
+    # bn_mode 'frozen': the BatchNorm layers keep the ImageNet statistics (and their gamma / beta) while the rest of the
+    # backbone is fine-tuned (Keras transfer-learning guide); 'train': they adapt to the new domain. ISS-021: in Keras 3
+    # a training=False given when building a functional model is overridden by the training=True of fit, so it is done
+    # with trainable=False, which puts a Keras 3 BatchNormalization in inference mode.
+    if bn_mode == 'frozen':
+        for layer in base._flatten_layers(include_self=False):
+            if isinstance(layer, layers.BatchNormalization):
+                layer.trainable = False
     return base(x, training=False) if bn_mode == 'frozen' else base(x)
 
 
