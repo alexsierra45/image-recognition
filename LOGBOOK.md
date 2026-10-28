@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 4 (2026-10-28):** `tl_smoke` correcto en los 8 backbones; EXP-053 (la huella de escala tiene señal, pero no ordena los vehículos por tamaño) y EXP-054 (CLIP zero-shot ≈ clase mayoritaria; sonda lineal 0,709) ejecutados. **Falta EXP-052** (trabajo 1350739: sondas por capa + clasificación de 10 backbones, incluida la pareja DINOv3 web/satélite, IDEA-027). Con ella se fija la receta de fine-tuning de IDEA-023 |
+| Próximo paso | **Entrega 4 (2026-10-28):** sondas ejecutadas: EXP-052 (ImageNet ayuda desde la etapa 2, la última etapa transfiere peor que la cuarta, congelado queda 7 pp por debajo de desde cero; DINOv3 de satélite peor que el web), EXP-053 y EXP-054. **Siguiente: IDEA-023**, fine-tuning completo de ResNet50/VGG16/InceptionV3 con ImageNet frente a EXP-044/045, con LP-FT y BN como factores (1 semilla, DEC-022, `gpu:1`) |
 
 ## Índice de experimentos
 
@@ -85,7 +85,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-049 | 2026-10-27 | D3-acc | Especialistas de vehículos (4 + Other), 4 arquitecturas × 3 semillas | EXP-043/044/045 | 0,748 (dentro de los vehículos, 12) frente a 0,754 del general | — | `EXP-049_spec_*` | ejecutado (refutado) |
 | EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | 0,821 (b) / 0,828 (c, CV) | — | `ensembles/EXP-050.json` | ejecutado (refutado: no significativo) |
 | EXP-051 | 2026-10-27 | D3-acc | Los 12 modelos de EXP-048 reentrenados con train + validación (épocas y lr fijadas por su run) | EXP-048 | sin validación (DEC-020) | — | `EXP-051_full_*` | test 81,65 % (+0,47 pp; envío final) |
-| EXP-052 | 2026-10-28 | D4 | Sondas lineales sobre features congeladas: por profundidad (ResNet50, VGG16; ImageNet frente a pesos aleatorios) y features finales de 8 backbones | — (sin entrenamiento de red) | pendiente | — | `experiments/probes/EXP-052.json` | preparado |
+| EXP-052 | 2026-10-28 | D4 | Sondas lineales sobre features congeladas: por profundidad (ResNet50, VGG16; ImageNet frente a pesos aleatorios) y features finales de 10 backbones | — (sin entrenamiento de red) | mejor tap ResNet50 etapa 4: 0,729 / 0,744; mejor final DINOv3-L web 0,731 / 0,752; DINOv3-L satélite 0,667 | — | `experiments/probes/EXP-052.json` | ejecutado |
 | EXP-053 | 2026-10-28 | D4 | Huella del reescalado: espectro radial de cada recorte como pista del tamaño real | — | 0,351 (8 cifras por imagen; mayoritaria 0,191) | — | `experiments/probes/EXP-053.json` | ejecutado (hay señal, pero no ordena los vehículos por tamaño) |
 | EXP-054 | 2026-10-28 | D4 | CLIP ViT-B/16: zero-shot y sonda lineal | — | zero-shot 0,164-0,216; sonda lineal 0,709 | — | `experiments/probes/EXP-054.json` | ejecutado (zero-shot ≈ clase mayoritaria) |
 
@@ -1084,12 +1084,30 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **Lectura:** la mejora va en la dirección esperada y las tres métricas suben, pero 0,5 pp en 2 365 imágenes está dentro del ruido (sin las etiquetas del test no se puede hacer McNemar; ver regla 4 de CLAUDE.md). No demuestra que train + validación sea mejor; según el protocolo fijado antes del envío, EXP-051 pasa a ser el envío final.
 
 ### EXP-052: ¿Qué parte de ImageNet sirve para mirar desde arriba? Sondas lineales por capa (IDEA-024)
-- **Fecha:** 2026-10-28 · **Etapa:** transfer learning (entrega 4) · **Base:** ninguna red entrenada; el control de cada backbone es la misma arquitectura con pesos aleatorios · **Estado:** preparado (`tools/layer_probe.py`)
+- **Fecha:** 2026-10-28 · **Etapa:** transfer learning (entrega 4) · **Base:** ninguna red entrenada; el control de cada backbone es la misma arquitectura con pesos aleatorios · **Estado:** ejecutado (`tools/layer_probe.py`)
 - **Hipótesis:** las capas tempranas de ImageNet (bordes, texturas) transfieren a imágenes aéreas y las tardías, especializadas en objetos de fotos naturales, menos [R12]. Si la curva de accuracy por profundidad se aplana o cae al final, conviene congelar poco y hacer fine-tuning de las capas altas.
 - **Cambio:** no se entrena ninguna red. Cada backbone, congelado y a 224 px con su normalización, da features por global average pooling al final de cada etapa (ResNet50: 5 etapas; VGG16: 5 bloques). Una regresión logística (C = 1, fija, sin ajustar: DEC-020) se entrena en train y se mide en validación. Control: los mismos taps con pesos aleatorios. Además, las features finales de InceptionV3, DenseNet121, EfficientNetV2-S, ConvNeXt-T, ViT-B/16 y DINOv2-B dan una primera clasificación de los backbones antes de hacer fine-tuning de ninguno [R59].
 - **Fundamento:** [R12] mide la transferibilidad capa a capa; la sonda lineal es su versión barata y es una de las dos medidas de transferencia de [R59]. Limitación: el GAP de las capas tempranas pierde la información espacial, así que la sonda infravalora esas capas.
 - **Coste:** un trabajo de ~1-2 h en una L40S: 16 extractores × 18 746 imágenes y ~30 regresiones logísticas.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajo 1350739 (COMPLETED, 1 h 01 min en una A100, nodo r2n1). Lo pasé a `gpu:1` con un límite de 3 h, a petición del usuario, porque la cola de L40S no lo iba a arrancar hasta el 30-oct. Se añadieron los dos DINOv3 de IDEA-027, así que son 10 backbones. Extraer las features de ConvNeXt-T tardó 1 192 s, frente a los 44-116 s de los demás; no lo he investigado (seguramente la primera compilación o el autotuning en la A100). La regresión logística es determinista, así que una sola ejecución basta para la sonda.
+- **Resultados (validación, 1 875 imágenes; accuracy / mean recall):**
+  - **Por profundidad** (final de cada etapa, 1 → 5):
+
+    | | etapa 1 | 2 | 3 | 4 | 5 (final) |
+    |---|---|---|---|---|---|
+    | ResNet50 ImageNet | 0,458 | 0,644 | 0,708 | **0,729** / 0,744 | 0,676 / 0,690 |
+    | ResNet50 aleatoria | 0,473 | 0,570 | 0,619 | 0,653 | 0,606 |
+    | VGG16 ImageNet | 0,502 | 0,613 | 0,661 | **0,705** / 0,714 | 0,666 / 0,666 |
+    | VGG16 aleatoria | 0,462 | 0,554 | 0,601 | 0,634 | 0,603 |
+
+  - **Features finales, clasificación:** DINOv3-L web 0,731 / 0,752 · ViT-B/16 0,723 / 0,734 · DINOv2-B 0,715 / 0,743 · ConvNeXt-T 0,705 / 0,725 · DenseNet121 0,693 / 0,720 · ResNet50 0,676 / 0,690 · EfficientNetV2-S 0,673 / 0,703 · **DINOv3-L satélite 0,667 / 0,676** · VGG16 0,666 / 0,666 · InceptionV3 0,635 / 0,665. Como referencia, CLIP ViT-B/16 da 0,709 (EXP-054).
+  - **DINOv3 web frente a satélite** (recall por clase): el web gana en 11 de las 13 clases, sobre todo en Cargo plane (0,98 frente a 0,84), Excavator (0,90 / 0,76), Storage tank (0,88 / 0,76), Bus (0,54 / 0,40) y Dump truck (0,60 / 0,47). El de satélite solo gana en Fishing vessel (0,79 / 0,68) y Small car (0,81 / 0,80). Comprobé la normalización de los dos presets: la de satélite es su media y desviación propias (0,430/0,411/0,296 y 0,213/0,156/0,143), las que se usaron.
+- **Conclusión:**
+  - **La hipótesis de [R12] se confirma, y con un dato concreto:** ImageNet supera a los pesos aleatorios desde la etapa 2 (+6 a +8 pp). En la etapa 1 no aporta nada (ResNet50 aleatoria 0,473 frente a 0,458): los bordes los da cualquier proyección. La accuracy sube hasta la etapa 4 y **cae en la última** (−5,3 pp en ResNet50, −3,9 pp en VGG16). La etapa final está especializada en los objetos de ImageNet. Consecuencia para el fine-tuning: no basta con entrenar la cabeza; hay que adaptar al menos la última etapa, o toda la red.
+  - **Congelado no basta:** el mejor tap (0,729) queda 7 pp por debajo de los mismos modelos entrenados desde cero (0,800-0,805, EXP-044/045). El salto de dominio es real; el preentreno solo puede ayudar como inicialización con fine-tuning.
+  - **El control aleatorio es alto** (0,653 en la etapa 4 de ResNet50): una red sin entrenar ya separa bastante, lo que encaja con [R59] y explica que desde cero se llegue lejos con 18 000 imágenes.
+  - **Los ViT preentrenados con muchos datos transfieren mejor congelados que las CNN** (ViT-B 0,723 y DINOv3 0,731 frente a ResNet50 0,676). Es una sonda de la última capa, que favorece a los modelos cuya última capa es más general: no predice el resultado con fine-tuning [R59].
+  - **IDEA-027, en contra de lo esperado: el preentreno en satélite transfiere peor congelado** (−6,4 pp, muy por encima del ruido de una sonda determinista). Mi interpretación, sin probar: los recortes de xView están centrados en un objeto y ampliados, y se parecen más a una foto web «de objeto» que a una tesela de satélite de 0,6 m [R75]. Además solo se usó el token de clase; DINOv3 recomienda el modelo de satélite para tareas densas, así que la media de los tokens de parche podría cambiar la comparación. La pregunta sigue abierta para el fine-tuning, pero ya no es la apuesta principal.
 
 ### EXP-053: La huella del reescalado como pista del tamaño real del objeto (IDEA-025)
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 (diagnóstico) · **Base:** ninguna · **Estado:** preparado (`tools/scale_fingerprint.py`)
@@ -1784,7 +1802,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Por qué:** es el núcleo del enunciado de la entrega 4. La transferibilidad baja con la distancia entre dominios [R12], y de ImageNet a imágenes aéreas hay mucha.
 - **Coste/riesgo:** ~45 min por run a 224 px (estimación: hay que confirmarla con `tl_smoke`). **Éxito:** se informa la ganancia por arquitectura; no hay umbral.
 
-### IDEA-024: Sondas lineales por profundidad · en prueba → EXP-052
+### IDEA-024: Sondas lineales por profundidad · probada → EXP-052 (la última etapa transfiere peor que la cuarta: adaptar las capas altas)
 - **Qué / por qué:** ver EXP-052. Decide cuánto congelar con un dato, no por convención [R12, R59].
 
 ### IDEA-025: Recuperar la escala perdida desde la huella del reescalado · en prueba → EXP-053
@@ -1793,7 +1811,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 ### IDEA-026: CLIP zero-shot como extremo del espectro de transferencia · en prueba → EXP-054
 - **Qué / por qué:** ver EXP-054 [R62].
 
-### IDEA-027: Dominio del preentreno: web frente a satélite con la misma arquitectura · prioridad alta (en prueba → EXP-052)
+### IDEA-027: Dominio del preentreno: web frente a satélite con la misma arquitectura · sonda probada → EXP-052 (el de satélite, −6,4 pp); fine-tuning pendiente, prioridad media
 - **Confirmado por el usuario (2026-10-28):** se pueden usar preentrenos de otras bases de datos, no solo ImageNet.
 - **Qué:** DINOv3 ViT-L/16 preentrenado en 1 689 M imágenes web (LVD) frente al mismo modelo preentrenado en 493 M imágenes de satélite (SAT-493M) [R75]. Los dos están en keras-hub. La arquitectura, el método (DINOv3) y el tamaño son idénticos: solo cambian los datos del preentreno. Es el único factor, así que la diferencia mide el dominio. Primero con sonda lineal (EXP-052) y, si la diferencia es clara, con fine-tuning.
 - **Alternativas descartadas por ahora:** SatMAE/fMoW [R65, R71] y Satlas (Swin-v2 sobre NAIP) solo existen en PyTorch y no tienen una pareja de ImageNet con la misma arquitectura. RemoteCLIP (preentreno sobre DOTA, DIOR y otros 8 conjuntos de detección; xView no está entre ellos) tampoco está en keras-hub.

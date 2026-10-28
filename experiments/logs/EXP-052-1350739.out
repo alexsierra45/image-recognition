@@ -1,0 +1,90 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n1.hpc.lan job=1350739 gres=2 commit=a6f3f5b start=2026-10-28T02:12:25+00:00
+cmd: python tools/layer_probe.py
+name, memory.total [MiB], driver_version
+NVIDIA A100-PCIE-40GB, 40960 MiB, 545.23.08
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793153557.201610  133789 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1793153558.778601  133789 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793153566.957557  133789 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1793153579.994226  133789 gpu_device.cc:2043] Created device /job:localhost/replica:0/task:0/device:GPU:0 with 38374 MB memory:  -> device: 0, name: NVIDIA A100-PCIE-40GB, pci bus id: 0000:86:00.0, compute capability: 8.0
+I0000 00:00:1793153585.522703  133789 cuda_dnn.cc:461] Loaded cuDNN version 92700
+Could not load symbol cuStreamGetGreenCtx. Error: /lib64/libcuda.so.1: undefined symbol: cuStreamGetGreenCtx
+resnet50           imagenet feat 116s  acc by tap: 0.458 0.644 0.708 0.729 0.676
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/sklearn/linear_model/_logistic.py:473: ConvergenceWarning: lbfgs failed to converge after 2000 iteration(s) (status=1):
+STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT
+
+Increase the number of iterations to improve the convergence (max_iter=2000).
+You might also want to scale the data as shown in:
+    https://scikit-learn.org/stable/modules/preprocessing.html
+Please also refer to the documentation for alternative solver options:
+    https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression
+  n_iter_i = _check_optimize_result(
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/sklearn/linear_model/_logistic.py:473: ConvergenceWarning: lbfgs failed to converge after 2000 iteration(s) (status=1):
+STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT
+
+Increase the number of iterations to improve the convergence (max_iter=2000).
+You might also want to scale the data as shown in:
+    https://scikit-learn.org/stable/modules/preprocessing.html
+Please also refer to the documentation for alternative solver options:
+    https://scikit-learn.org/stable/modules/linear_model.html#logistic-regression
+  n_iter_i = _check_optimize_result(
+resnet50           random   feat 38s  acc by tap: 0.473 0.570 0.619 0.653 0.606
+vgg16              imagenet feat 23s  acc by tap: 0.502 0.613 0.661 0.705 0.666
+vgg16              random   feat 22s  acc by tap: 0.462 0.554 0.601 0.634 0.603
+inception_v3       imagenet feat 47s  acc by tap: 0.635
+densenet121        imagenet feat 62s  acc by tap: 0.693
+efficientnet_v2_s  imagenet feat 78s  acc by tap: 0.673
+I0000 00:00:1793155466.595486  133789 service.cc:153] XLA service 0xcd750f0 initialized for platform CUDA (this does not guarantee that XLA will be used). Devices:
+I0000 00:00:1793155466.595525  133789 service.cc:161]   StreamExecutor [0]: NVIDIA A100-PCIE-40GB, Compute Capability 8.0 (Driver: 12.3.0; Runtime: 12.9.0; Toolkit: 12.5.0; DNN: 9.27.0)
+I0000 00:00:1793155469.179822  133789 device_compiler.h:208] Compiled cluster using XLA!  This line is logged at most once for the lifetime of the process.
+WARNING:tensorflow:5 out of the last 5 calls to <function conv.<locals>._conv_xla at 0x153cc0bce2a0> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+WARNING:tensorflow:6 out of the last 6 calls to <function conv.<locals>._conv_xla at 0x153cc0bce2a0> triggered tf.function retracing. Tracing is expensive and the excessive number of tracings could be due to (1) creating @tf.function repeatedly in a loop, (2) passing tensors with different shapes, (3) passing Python objects instead of tensors. For (1), please define your @tf.function outside of the loop. For (2), @tf.function has reduce_retracing=True option that can avoid unnecessary retracing. For (3), please refer to https://www.tensorflow.org/guide/function#controlling_retracing and https://www.tensorflow.org/api_docs/python/tf/function for  more details.
+convnext_tiny      imagenet feat 1192s  acc by tap: 0.705
+vit_b16            imagenet feat 44s  acc by tap: 0.723
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'images': 'images'}
+Received: inputs=Tensor(shape=(128, 224, 224, 3))
+  warnings.warn(msg)
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'images': 'images'}
+Received: inputs=Tensor(shape=(103, 224, 224, 3))
+  warnings.warn(msg)
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'images': 'images'}
+Received: inputs=Tensor(shape=(83, 224, 224, 3))
+  warnings.warn(msg)
+dinov2_b           imagenet feat 51s  acc by tap: 0.715
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(128, 224, 224, 3))
+  warnings.warn(msg)
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(103, 224, 224, 3))
+  warnings.warn(msg)
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(83, 224, 224, 3))
+  warnings.warn(msg)
+dinov3_l_web       imagenet feat 109s  acc by tap: 0.731
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(128, 224, 224, 3))
+  warnings.warn(msg)
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(103, 224, 224, 3))
+  warnings.warn(msg)
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(83, 224, 224, 3))
+  warnings.warn(msg)
+dinov3_l_sat       imagenet feat 107s  acc by tap: 0.667
+ranking (final features): [(0.7312, 'dinov3_l_web'), (0.7227, 'vit_b16'), (0.7152, 'dinov2_b'), (0.7051, 'convnext_tiny'), (0.6933, 'densenet121'), (0.6763, 'resnet50'), (0.6731, 'efficientnet_v2_s'), (0.6667, 'dinov3_l_sat'), (0.6656, 'vgg16'), (0.6347, 'inception_v3')]
+end=2026-10-28T03:13:04+00:00 exit=0
