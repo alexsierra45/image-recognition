@@ -63,6 +63,7 @@ DEFAULT_CFG = {
     'freeze': False,          # True: backbone not trainable, only the head learns (linear probe; stage 1 of LP-FT)
     'bn_mode': 'train',       # 'train' | 'frozen' (backbone in inference mode: BatchNorm keeps the ImageNet statistics)
     'init_from': None,        # run id whose saved weights initialise the model (stage 2 of LP-FT: same architecture)
+    'drop_path': 0.0,         # stochastic depth of the HUB transformers (rate of the last block, linear from 0; Huang et al. 2016)
     'loss': 'ce',             # 'ce' | 'logit_adjust' (logits + la_tau * log prior during training: Menon et al. 2021)
     'la_tau': 1.0,
     'precision': 'float32',   # 'float32' | 'mixed_float16' (softmax kept in float32)
@@ -345,7 +346,7 @@ def build_model(cfg, data, n_classes=NUM_CLASSES):
     elif cfg['arch'] == 'vgg16_bn':
         x = architectures.vgg16_bn(x, cfg)
     elif cfg['arch'] in architectures.HUB:
-        x = architectures.hub(cfg['arch'], x, r, cfg['bn_mode'])
+        x = architectures.hub(cfg['arch'], x, r, cfg['bn_mode'], cfg['drop_path'])
     else:
         x = architectures.known(cfg['arch'], x, r // cfg['pool'] if cfg['pool'] > 1 else r, cfg['weights'], cfg['bn_mode'])
     if cfg['head_dropout']:

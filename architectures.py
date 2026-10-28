@@ -154,14 +154,16 @@ def preset_path(preset):
     return os.path.join(root, max((v for v in os.listdir(root) if v.isdigit()), key=int))
 
 
-def hub(name, x, res, bn_mode='train'):
-    """keras-hub Vision Transformer with its pre-trained weights; the feature is the class token of the last layer."""
+def hub(name, x, res, bn_mode='train', drop_path=0.0):
+    """keras-hub Vision Transformer with its pre-trained weights; the feature is the class token of the last layer.
+    drop_path > 0: stochastic depth, passed to the backbone config (DINOv2 / DINOv3 grow it linearly with depth)."""
     spec = HUB[name]
     path = preset_path(spec['preset'])
     with open(os.path.join(path, 'image_converter.json')) as ifs:
         conv = json.load(ifs)['config']
     x = ChannelAffine(conv['scale'], conv['offset'], False, name='hub_preprocess')(x)
-    base = getattr(keras_hub.models, spec['cls']).from_preset(path, image_shape=(res, res, 3))
+    extra = {'drop_path_rate': drop_path} if drop_path else {}
+    base = getattr(keras_hub.models, spec['cls']).from_preset(path, image_shape=(res, res, 3), **extra)
     tokens = _call_backbone(base, x, bn_mode)
     return ops.take(tokens, 0, axis=1)
 

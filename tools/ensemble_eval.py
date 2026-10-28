@@ -1,6 +1,6 @@
 """Average of the predicted probabilities of several trained models (e.g. the 3 seeds of one variant) on validation.
 
-Model averaging reduces the variance between runs [R8 §7.11]. No training: it loads experiments/models/<run>.keras,
+Model averaging reduces the variance between runs [R8 §7.11]. Members may have different input resolutions (CHG-042). No training: it loads experiments/models/<run>.keras,
 predicts the validation (and training, for the gap) split of the same cache and split, averages the softmax outputs
 and computes the same metrics as experiment_utils.run_experiment. Each member is also recomputed alone, to check it
 matches its row in experiments.csv. Result: experiments/ensembles/<id>.json.
@@ -30,12 +30,12 @@ from xview_data import CATEGORIES  # noqa: E402
 
 def main(ens_id, runs, tta=None, with_train=True):
     rows = pd.read_csv(CSV_PATH).set_index('id')
-    res = {json.loads(rows.loc[r, 'config'])['res'] for r in runs}
-    assert len(res) == 1, 'members with different input resolutions: %s' % res
-    data = get_data(res.pop(), True)
-    x, y, tr, va = data['x'], data['y'], data['train'], data['valid']
     members, pv, pt = [], [], []
     for r in runs:
+        # each member reads the cache of its own input resolution; the split does not depend on it (split_indices on y)
+        data = get_data(json.loads(rows.loc[r, 'config'])['res'], True)
+        x, y, tr, va = data['x'], data['y'], data['train'], data['valid']
+        keras.backend.clear_session()
         model = keras.models.load_model(os.path.join(MODELS_DIR, r + '.keras'))
         m = classification_metrics(y[va], predict_probs(model, x, va))   # the member alone, without TTA
         pv.append(predict_tta(model, x, va, tta))

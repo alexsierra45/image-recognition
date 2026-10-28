@@ -1020,6 +1020,39 @@ for _a in ('vit_b16', 'dinov2_b', 'dinov3_l_web', 'dinov3_l_sat'):
     globals()['d4_ft_%s' % _a] = lambda a=_a: _d4_vit(a)
 
 
+# EXP-060 (seed 1): DINOv3-L web 0.853 / 0.869 (best epoch 7 of 17), DINOv2-B 0.841, DINOv3-L sat 0.828, ViT-B 0.823; the ViTs
+# peak by epoch 7-12 and then only memorise (train 0.96 -> 1.00). EXP-061 / EXP-062 regularise the best one, one factor each.
+
+
+def d4_vit_lr():
+    # EXP-061: EXP-060_dinov3_l_web with lr 1e-5 (3x lower): smaller steps keep the model closer to its pre-training
+    run_isolated('EXP-061_dinov3_l_web_lr1e-5', 'EXP-061', 'd4', 'EXP-060_dinov3_l_web with lr 1e-5',
+                 merge_cfg(D4_VIT, arch='dinov3_l_web', batch_size=32, optimizer={'lr': 1e-5}))
+
+
+def d4_vit_dp():
+    # EXP-062: EXP-060_dinov3_l_web with stochastic depth 0.2 (Huang et al. 2016), the usual regulariser of ViT fine-tuning
+    run_isolated('EXP-062_dinov3_l_web_dp0.2', 'EXP-062', 'd4', 'EXP-060_dinov3_l_web with drop_path 0.2',
+                 merge_cfg(D4_VIT, arch='dinov3_l_web', batch_size=32, drop_path=0.2))
+
+
+# EXP-063: ensembles of the fine-tuned models, TTA rot90_shift4 (EXP-046), validation only; members fixed before running
+D4_ENSEMBLES = {
+    'EXP-063_tta_dinov3_web': ['EXP-060_dinov3_l_web'],
+    'EXP-063_ens_vit2': ['EXP-060_dinov3_l_web', 'EXP-060_dinov2_b'],
+    'EXP-063_ens_tl10': ['EXP-060_dinov3_l_web', 'EXP-060_dinov2_b', 'EXP-060_vit_b16', 'EXP-060_dinov3_l_sat',
+                         'EXP-059_efficientnet_v2_s', 'EXP-059_convnext_tiny', 'EXP-059_densenet121', 'EXP-055_resnet50',
+                         'EXP-055_inception_v3', 'EXP-058_vgg16_lr0.0001'],
+}
+
+
+def eval_d4_ensembles():
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
+    import ensemble_eval as ee
+    for ens_id, runs in D4_ENSEMBLES.items():
+        ee.main(ens_id, runs, 'rot90_shift4', with_train=False)
+
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.

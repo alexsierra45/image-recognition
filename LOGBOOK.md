@@ -94,6 +94,9 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-058 | 2026-10-28 | D4 | VGG16 ImageNet con lr 1e-4 | EXP-055_vgg16 | 0,823 / 0,842 | +8,2 pp | `experiments.csv` | ejecutado |
 | EXP-059 | 2026-10-28 | D4 | DenseNet121, EfficientNetV2-S y ConvNeXt-T con ImageNet, receta de EXP-055_resnet50 | EXP-055_resnet50 | EfficientNetV2-S 0,832 / 0,859; ConvNeXt-T 0,832 / 0,855; DenseNet121 0,827 / 0,834 | +0,5 a +1,0 pp | `experiments.csv` | ejecutado |
 | EXP-060 | 2026-10-28 | D4 | Fine-tuning de ViT-B/16, DINOv2-B y DINOv3-L web / satélite a 224 px, lr 3e-5 | EXP-055_resnet50 (referencia, no un solo factor) | **DINOv3-L web 0,853 / 0,869**; DINOv2-B 0,841 / 0,867; DINOv3-L satélite 0,828 / 0,840; ViT-B 0,823 / 0,851 | web +3,1 pp sobre ResNet50; satélite −2,5 pp frente al web | `experiments.csv` | ejecutado (mejor modelo único del proyecto) |
+| EXP-061 | 2026-10-28 | D4 | DINOv3-L web con lr 1e-5 | EXP-060_dinov3_l_web | pendiente | — | `experiments.csv` | enviado |
+| EXP-062 | 2026-10-28 | D4 | DINOv3-L web con stochastic depth 0,2 | EXP-060_dinov3_l_web | pendiente | — | `experiments.csv` | enviado |
+| EXP-063 | 2026-10-28 | D4 | Ensembles de los modelos con fine-tuning + TTA rot90_shift4 (solo validación) | EXP-060_dinov3_l_web | pendiente | — | `experiments/ensembles/EXP-063_*.json` | enviado |
 
 ---
 
@@ -1224,6 +1227,30 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **IDEA-027, web frente a satélite con fine-tuning: el web gana por 2,5 pp** (sonda: 6,4 pp). El fine-tuning reduce la diferencia, pero no la invierte. El de satélite converge más despacio (0,756 en la época 1, frente a 0,805) y su min recall es el más alto (0,579), pero su accuracy no llega. Para estos recortes centrados en objetos, la diversidad del preentreno web pesa más que la coincidencia de dominio. Esto contradice la intuición; es el resultado más interesante para el informe. Recordatorio del riesgo de solapamiento (IDEA-027): aquí el que podría verse favorecido sería el de satélite, y aun así pierde.
   - **Los ViT tocan techo pronto** (época 7 en DINOv3-L web y ViT-B) y después solo memorizan (train 0,96 → 1,00). Hay margen con más regularización (stochastic depth, una lr menor, decaimiento de la lr por capa); no se ha probado.
 
+### EXP-061: DINOv3-L web con lr 1e-5
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-060_dinov3_l_web (0,853 / 0,869; mejor época 7 de 17; train 0,961) · **Estado:** enviado (`sweep.py d4_vit_lr`)
+- **Hipótesis:** el modelo toca techo en la época 7 y después memoriza: con lr 3e-5 se aleja demasiado deprisa del preentreno. Una lr 3 veces menor lo mantiene más cerca del punto de partida (un regularizador implícito: el fine-tuning se queda en un entorno de los pesos preentrenados [R60]) y debería subir algo, más despacio.
+- **Cambio:** lr 1e-5; todo lo demás igual (224 px, batch 32, ≤ 60 épocas, paciencia 10 / 4).
+- **Fundamento:** [R60] (el fine-tuning deforma las features preentrenadas más cuanto más se aleja de ellas); la elección de 1e-5 es heurística.
+- **Coste:** ~2-4 h en una A100 (376 s por época); límite de 7 h.
+- **Resultados:** pendiente.
+
+### EXP-062: DINOv3-L web con stochastic depth 0,2
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-060_dinov3_l_web · **Estado:** enviado (`sweep.py d4_vit_dp`)
+- **Hipótesis:** saltarse bloques residuales al azar durante el entrenamiento (con probabilidad que crece linealmente hasta 0,2 en el último de los 24) regulariza como un ensemble implícito de redes de distinta profundidad [Huang et al. 2016, R76]. Es el regularizador estándar al ajustar ViT [R64]. Debería retrasar la memorización y subir la accuracy de validación.
+- **Cambio:** `drop_path=0.2` (CHG-042); todo lo demás igual que la base.
+- **Fundamento:** [R76], [R64]. El valor 0,2 es heurístico (habitual en ViT-L), sin barrido.
+- **Coste:** como EXP-061.
+- **Resultados:** pendiente.
+
+### EXP-063: Ensembles de los modelos con fine-tuning, con TTA
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-060_dinov3_l_web sin TTA (0,853) · **Estado:** enviado (`sweep.py eval_d4_ensembles`)
+- **Hipótesis:** como en la entrega 3 (EXP-046, EXP-048), la TTA de 4 rotaciones × 5 posiciones y el promedio de modelos distintos reducen la varianza [R8 §7.11]. Modelos de familias distintas (ViT y CNN) se equivocan en imágenes distintas, así que el ensemble debería ganar más que con semillas.
+- **Cambio:** sin entrenamiento. Tres ensembles fijados antes de ejecutar: (1) DINOv3-L web solo con TTA; (2) DINOv3-L web + DINOv2-B; (3) los 10 modelos con fine-tuning de EXP-055..060 (los que pasan de 0,82: los 4 ViT, las 3 CNN modernas, ResNet50, InceptionV3 y VGG16 con lr 1e-4). TTA `rot90_shift4` en todos, solo validación.
+- **Aviso:** elegir los miembros por su accuracy de validación y medir el ensemble en la misma validación lo sesga un poco al alza; se dice así en el informe. El test no se usa (DEC-020).
+- **Coste:** ~1 h de GPU (13 predicciones de 1 875 imágenes × 20 vistas).
+- **Resultados:** pendiente.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1682,6 +1709,11 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 ### CHG-041: BatchNorm congelada con `trainable=False` (2026-10-28)
 - Resuelve ISS-021. Con `bn_mode='frozen'`, `_call_backbone` pone `trainable=False` en todas las `BatchNormalization` del backbone antes de llamarlo. En Keras 3 eso las pone en modo inferencia (estadísticas de ImageNet) y congela también gamma y beta, como en la guía de Keras [R70]. Comprobado en CPU con ResNet50 a 64 px: tras un paso de entrenamiento no cambian ni las medias móviles ni gamma (con `'train'`, sí), y los pesos entrenables bajan de 214 a 108.
 - `sweep.py d4_bnfrozen` usa un id nuevo (`EXP-057_resnet50_bnfrozen_fix`) para no pisar la fila inválida.
+
+### CHG-042: Stochastic depth en los ViT y ensembles con varias resoluciones (2026-10-28)
+- `drop_path` en `DEFAULT_CFG` (0 por defecto, sin cambio en los runs anteriores): `architectures.hub` lo pasa como `drop_path_rate` a la configuración del backbone de keras-hub, que lo reparte linealmente entre 0 y ese valor a lo largo de los bloques [R76]. Comprobado en CPU sin pesos: DINOv3-L con 0,2 crea 23 capas `DINOV3DropPath` (el primer bloque tiene tasa 0).
+- `tools/ensemble_eval.py`: cada miembro lee la caché de su propia resolución (112 px las CNN, 224 px los ViT). El split no depende de la resolución (`split_indices` solo usa las etiquetas), así que las predicciones se pueden promediar.
+- `sweep.py`: `d4_vit_lr` (EXP-061), `d4_vit_dp` (EXP-062) y `eval_d4_ensembles` (EXP-063).
 
 ## Incidencias (ISS)
 
@@ -2164,6 +2196,7 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **[R73]** Raghu, Unterthiner, Kornblith, Zhang, Dosovitskiy (2021). *Do Vision Transformers See Like Convolutional Neural Networks?* NeurIPS.
 - **[R74]** Selvaraju et al. (2017). *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization*. ICCV.
 - **[R75]** Siméoni et al. (2025). *DINOv3*. arXiv:2508.10104. (ViT-7B destilado en ViT-L/16; variantes LVD-1689M y SAT-493M)
+- **[R76]** Huang, Sun, Liu, Sedra, Weinberger (2016). *Deep Networks with Stochastic Depth*. ECCV. (saltar bloques residuales al azar; tasa lineal con la profundidad)
 
 ---
 
