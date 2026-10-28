@@ -31,7 +31,8 @@ DEPTH_TAPS = {   # end of each stage
     'resnet50': ['conv1_relu', 'conv2_block3_out', 'conv3_block4_out', 'conv4_block6_out', 'conv5_block3_out'],
     'vgg16': ['block1_pool', 'block2_pool', 'block3_pool', 'block4_pool', 'block5_pool'],
 }
-FINAL_ONLY = ['inception_v3', 'densenet121', 'efficientnet_v2_s', 'convnext_tiny', 'vit_b16', 'dinov2_b']
+FINAL_ONLY = ['inception_v3', 'densenet121', 'efficientnet_v2_s', 'convnext_tiny', 'vit_b16', 'dinov2_b',
+              'dinov3_l_web', 'dinov3_l_sat']   # the last two: same ViT-L/16, web vs satellite pre-training (IDEA-027)
 RES, BS = 224, 128
 
 

@@ -1,0 +1,52 @@
+{
+ "bands": 8,
+ "rotation_maxdiff": 2.86102294921875e-06,
+ "flat_crops": {
+  "Small car": 1,
+  "Building": 1
+ },
+ "median_log10_hf_fraction": {
+  "Cargo plane": -3.1054751873016357,
+  "Small car": -4.031276702880859,
+  "Bus": -4.317564964294434,
+  "Truck": -4.000911712646484,
+  "Motorboat": -4.1335625648498535,
+  "Fishing vessel": -3.5252726078033447,
+  "Dump truck": -3.81365966796875,
+  "Excavator": -3.666769027709961,
+  "Building": -3.4963884353637695,
+  "Helipad": -3.079204559326172,
+  "Storage tank": -3.834027051925659,
+  "Shipping container": -3.7948849201202393,
+  "Pylon": -3.0449137687683105
+ },
+ "all13": {
+  "acc": 0.35146666666666665,
+  "majority_baseline": 0.19146666666666667,
+  "recall": {
+   "Cargo plane": 0.109375,
+   "Small car": 0.786144578313253,
+   "Bus": 0.3163841807909605,
+   "Truck": 0.13122171945701358,
+   "Motorboat": 0.0,
+   "Fishing vessel": 0.0,
+   "Dump truck": 0.03225806451612903,
+   "Excavator": 0.012658227848101266,
+   "Building": 0.7270194986072424,
+   "Helipad": 0.0,
+   "Storage tank": 0.0,
+   "Shipping container": 0.24342105263157895,
+   "Pylon": 0.0967741935483871
+  }
+ },
+ "vehicles4": {
+  "acc": 0.5163934426229508,
+  "majority_baseline": 0.38875878220140514,
+  "recall": {
+   "Small car": 0.7921686746987951,
+   "Truck": 0.3076923076923077,
+   "Bus": 0.3672316384180791,
+   "Dump truck": 0.3629032258064516
+  }
+ }
+}

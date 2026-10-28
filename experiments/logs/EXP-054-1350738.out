@@ -1,0 +1,26 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n2.hpc.lan job=1350738 gres=3 commit=2e15d2a start=2026-10-28T00:41:51+00:00
+cmd: python tools/clip_zeroshot.py
+name, memory.total [MiB], driver_version
+NVIDIA A100-PCIE-40GB, 40960 MiB, 545.23.08
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793148118.694149 1482890 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+I0000 00:00:1793148119.451701 1482890 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: AVX2 AVX512F AVX512_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793148124.038271 1482890 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+Traceback (most recent call last):
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/tools/clip_zeroshot.py", line 85, in <module>
+    main()
+    ~~~~^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/tools/clip_zeroshot.py", line 41, in main
+    path = preset_path()
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/tools/clip_zeroshot.py", line 33, in preset_path
+    return os.path.join(root, max(os.listdir(root), key=int))
+                              ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: '3.complete'
+srun: error: r2n2: task 0: Exited with exit code 1
+end=2026-10-28T00:42:12+00:00 exit=1

@@ -8,6 +8,7 @@
 Pre-trained backbones get the input normalisation they were trained with (ChannelAffine, ISS-020): the pipeline feeds
 them raw pixels in [0, 255] (cfg norm='raw').
 """
+import json
 import os
 
 import keras
@@ -32,10 +33,14 @@ PREPROCESS = {'vgg16': 'caffe', 'resnet50': 'caffe', 'inception_v3': 'tf', 'mobi
               'efficientnet_v2_s': None, 'convnext_tiny': None}
 
 # keras-hub presets (pre-trained only), resolved in KAGGLEHUB_CACHE (downloaded on the login node: no internet is assumed
-# on the compute nodes). Scale and offset are those of each preset's image_converter.json.
+# on the compute nodes). The input normalisation is read from each preset's image_converter.json (scale, offset on [0, 255]).
+# The two DINOv3 ViT-L/16 share the architecture and differ only in the pre-training data: 1 689 M web images (LVD) or
+# 493 M satellite images (SAT-493M), each with its own normalisation (IDEA-027).
 HUB = {
-    'vit_b16': {'cls': 'ViTBackbone', 'preset': 'vit_base_patch16_224_imagenet', 'mode': 'tf'},   # Dosovitskiy et al. (2021)
-    'dinov2_b': {'cls': 'DINOV2Backbone', 'preset': 'dinov2_base', 'mode': 'torch'},              # Oquab et al. (2024)
+    'vit_b16': {'cls': 'ViTBackbone', 'preset': 'vit_base_patch16_224_imagenet'},     # Dosovitskiy et al. (2021), ImageNet-21k + 1k
+    'dinov2_b': {'cls': 'DINOV2Backbone', 'preset': 'dinov2_base'},                   # Oquab et al. (2024), LVD-142M
+    'dinov3_l_web': {'cls': 'DINOV3Backbone', 'preset': 'dinov3_vit_large_lvd1689m'},  # Siméoni et al. (2025), LVD-1689M
+    'dinov3_l_sat': {'cls': 'DINOV3Backbone', 'preset': 'dinov3_vit_large_sat493m'},   # Siméoni et al. (2025), SAT-493M
 }
 
 
@@ -136,14 +141,20 @@ def known(name, x, res, weights=None, bn_mode='train'):
     return _call_backbone(base, x, bn_mode)
 
 
+def preset_path(preset):
+    """Local folder of a keras-hub preset downloaded with kagglehub (latest version; the 'N.complete' files are markers)."""
+    cache = os.environ.get('KAGGLEHUB_CACHE', '/home/y404/SCRATCH/y404034/kagglehub')
+    root = os.path.join(cache, 'models', 'keras', preset.split('_')[0], 'keras', preset)   # vit / dinov2 / dinov3 / clip
+    return os.path.join(root, max((v for v in os.listdir(root) if v.isdigit()), key=int))
+
+
 def hub(name, x, res, bn_mode='train'):
     """keras-hub Vision Transformer with its pre-trained weights; the feature is the class token of the last layer."""
     spec = HUB[name]
-    scale, offset, bgr = affine_params(spec['mode'])
-    x = ChannelAffine(scale, offset, bgr, name='hub_preprocess')(x)
-    cache = os.environ.get('KAGGLEHUB_CACHE', '/home/y404/SCRATCH/y404034/kagglehub')
-    path = os.path.join(cache, 'models', 'keras', spec['preset'].split('_')[0], 'keras', spec['preset'])
-    path = os.path.join(path, max(os.listdir(path), key=int))   # latest downloaded version
+    path = preset_path(spec['preset'])
+    with open(os.path.join(path, 'image_converter.json')) as ifs:
+        conv = json.load(ifs)['config']
+    x = ChannelAffine(conv['scale'], conv['offset'], False, name='hub_preprocess')(x)
     base = getattr(keras_hub.models, spec['cls']).from_preset(path, image_shape=(res, res, 3))
     tokens = _call_backbone(base, x, bn_mode)
     return ops.take(tokens, 0, axis=1)

@@ -19,6 +19,7 @@ from sklearn.preprocessing import StandardScaler
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import keras_hub  # noqa: E402
 
+import architectures  # noqa: E402
 from experiment_utils import EXP_DIR, get_data  # noqa: E402
 from xview_data import CLASS_NAMES  # noqa: E402
 
@@ -27,18 +28,12 @@ TEMPLATES = ['a satellite image of a {}.', 'an aerial photo of a {}.', 'a top-do
 BS = 128
 
 
-def preset_path():
-    root = os.path.join(os.environ.get('KAGGLEHUB_CACHE', '/home/y404/SCRATCH/y404034/kagglehub'), 'models', 'keras',
-                        'clip', 'keras', PRESET)
-    return os.path.join(root, max(os.listdir(root), key=int))
-
-
 def unit(v):
     return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
 def main():
-    path = preset_path()
+    path = architectures.preset_path(PRESET)
     backbone = keras_hub.models.CLIPBackbone.from_preset(path)
     pre = keras_hub.models.CLIPPreprocessor.from_preset(path)
     data = get_data(224)

@@ -40,11 +40,11 @@ def check(arch):
         out['preprocess_maxdiff'] = float(np.abs(mine - OFFICIAL[arch](xb.copy())).max())
     model = build_model(cfg, None)
     base = architectures.backbone_of(model)
-    feat = keras.Model(model.inputs, model.layers[-2].output if not cfg['head_dropout'] else model.layers[-3].output)
+    feat = keras.Model(model.inputs, model.layers[-1].input)   # input of the output Dense = backbone feature
     f_pre = feat.predict(xb[:8], verbose=0)
     if not hub:
         scratch = build_model(merge_cfg(cfg, weights=None), None)
-        f_rand = keras.Model(scratch.inputs, scratch.layers[-2].output).predict(xb[:8], verbose=0)
+        f_rand = keras.Model(scratch.inputs, scratch.layers[-1].input).predict(xb[:8], verbose=0)
         out['feat_diff_vs_random'] = float(np.abs(f_pre - f_rand).mean())
     out['params'] = model.count_params()
     # frozen step: backbone weights must not move

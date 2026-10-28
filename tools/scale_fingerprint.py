@@ -41,7 +41,8 @@ def band_features(xb, bands, window):
     g = (g - g.mean((1, 2), keepdims=True)) * window
     p = np.abs(np.fft.fft2(g)) ** 2
     e = np.stack([p[:, bands == k].sum(1) for k in range(N_BANDS)], 1)
-    return np.log10(e / e.sum(1, keepdims=True) + 1e-12)
+    # flat crops (no intensity variation: zero energy) get equal fractions instead of 0 / 0; counted in the result
+    return np.log10(np.where(e.sum(1, keepdims=True) > 0, e / np.maximum(e.sum(1, keepdims=True), 1e-30), 1 / N_BANDS) + 1e-12)
 
 
 def main():
@@ -51,7 +52,10 @@ def main():
     idx = np.arange(len(y))
     feats = np.concatenate([band_features(np.asarray(x[i:i + BS]), bands, w) for i in range(0, len(idx), BS)])
     rot = band_features(np.rot90(np.asarray(x[:64]), 1, axes=(1, 2)), bands, w)
-    res = {'bands': N_BANDS, 'rotation_maxdiff': float(np.abs(rot - feats[:64]).max())}
+    flat = np.concatenate([np.ptp(np.asarray(x[i:i + BS]).reshape(len(x[i:i + BS]), -1), 1) == 0
+                           for i in range(0, len(idx), BS)])
+    res = {'bands': N_BANDS, 'rotation_maxdiff': float(np.abs(rot - feats[:64]).max()),
+           'flat_crops': {CLASS_NAMES[c]: int(flat[y == c].sum()) for c in range(13) if flat[y == c].any()}}
     hf = np.log10(np.sum(10 ** feats[:, N_BANDS // 2:], 1))
     res['median_log10_hf_fraction'] = {CLASS_NAMES[c]: float(np.median(hf[tr][y[tr] == c])) for c in range(13)}
 

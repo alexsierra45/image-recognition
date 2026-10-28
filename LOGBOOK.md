@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 4 (2026-10-28):** infraestructura lista (CHG-040, ISS-020). Ejecutar `tools/tl_smoke.py` (debug-gpu) y después EXP-052/053/054 (sondas, huella de escala, CLIP) en un trabajo. Con esos datos se fija la receta de fine-tuning de IDEA-023 |
+| Próximo paso | **Entrega 4 (2026-10-28):** `tl_smoke` correcto en los 8 backbones; EXP-053 (la huella de escala tiene señal, pero no ordena los vehículos por tamaño) y EXP-054 (CLIP zero-shot ≈ clase mayoritaria; sonda lineal 0,709) ejecutados. **Falta EXP-052** (trabajo 1350739: sondas por capa + clasificación de 10 backbones, incluida la pareja DINOv3 web/satélite, IDEA-027). Con ella se fija la receta de fine-tuning de IDEA-023 |
 
 ## Índice de experimentos
 
@@ -86,8 +86,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | 0,821 (b) / 0,828 (c, CV) | — | `ensembles/EXP-050.json` | ejecutado (refutado: no significativo) |
 | EXP-051 | 2026-10-27 | D3-acc | Los 12 modelos de EXP-048 reentrenados con train + validación (épocas y lr fijadas por su run) | EXP-048 | sin validación (DEC-020) | — | `EXP-051_full_*` | test 81,65 % (+0,47 pp; envío final) |
 | EXP-052 | 2026-10-28 | D4 | Sondas lineales sobre features congeladas: por profundidad (ResNet50, VGG16; ImageNet frente a pesos aleatorios) y features finales de 8 backbones | — (sin entrenamiento de red) | pendiente | — | `experiments/probes/EXP-052.json` | preparado |
-| EXP-053 | 2026-10-28 | D4 | Huella del reescalado: espectro radial de cada recorte como pista del tamaño real | — | pendiente | — | `experiments/probes/EXP-053.json` | preparado |
-| EXP-054 | 2026-10-28 | D4 | CLIP ViT-B/16: zero-shot y sonda lineal | — | pendiente | — | `experiments/probes/EXP-054.json` | preparado |
+| EXP-053 | 2026-10-28 | D4 | Huella del reescalado: espectro radial de cada recorte como pista del tamaño real | — | 0,351 (8 cifras por imagen; mayoritaria 0,191) | — | `experiments/probes/EXP-053.json` | ejecutado (hay señal, pero no ordena los vehículos por tamaño) |
+| EXP-054 | 2026-10-28 | D4 | CLIP ViT-B/16: zero-shot y sonda lineal | — | zero-shot 0,164-0,216; sonda lineal 0,709 | — | `experiments/probes/EXP-054.json` | ejecutado (zero-shot ≈ clase mayoritaria) |
 
 ---
 
@@ -1098,15 +1098,23 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Fundamento:** heurística propia; no conozco un paper que lo aplique a este caso. Base física: el teorema de muestreo y el filtrado paso bajo de la interpolación. Aviso: el desenfoque también depende del sensor, la atmósfera o el movimiento, así que una correlación con la clase no prueba que mida el tamaño.
 - **Coste:** CPU (FFT de 18 746 imágenes), minutos. Va en el mismo trabajo que EXP-052.
 - **Éxito:** dentro de los vehículos, accuracy claramente por encima de la clase mayoritaria con solo 8 cifras. Si sale, el siguiente paso es dar estas features al modelo como entrada extra y medir si ayudan sobre la red (con validación).
-- **Resultados:** pendiente.
+- **Ejecución:** trabajo 1350742 (A100, 2 min). El primer intento (1350737) falló con NaN: hay 2 recortes completamente planos, sin ninguna variación de intensidad (1 Small car y 1 Building), con energía espectral 0. Ahora reciben fracciones iguales y se cuentan en el resultado. Comprobación de rotación: diferencia máxima de 2,9e-6.
+- **Resultados (validación):**
+  - **Hay señal:** con solo las 8 cifras del espectro, 0,351 de accuracy en 13 clases frente a 0,191 de la clase mayoritaria; dentro de los 4 vehículos, 0,516 frente a 0,389 (recall: Small car 0,79, Truck 0,31, Bus 0,37, Dump truck 0,36).
+  - **Pero no ordena los vehículos por tamaño:** mediana del log10 de la fracción de energía por encima de 0,5 Nyquist (más negativa = más borrosa = más ampliada): Pylon −3,04, Helipad −3,08, Cargo plane −3,11, Building −3,50, …, Small car −4,03, Bus −4,32. Los objetos grandes (aviones, helipuertos) son los más nítidos, como se esperaba si sus recortes se redujeron en vez de ampliarse. Sin embargo, Bus sale más borroso que Small car, al revés de lo esperado si la nitidez solo midiera el tamaño.
+- **Conclusión:** la hipótesis se confirma solo en parte. El espectro distingue objetos grandes de pequeños, pero dentro de los vehículos mezcla el tamaño con otras causas (contexto, sensor, cómo se recortaron). Una CNN ve directamente las altas frecuencias, así que puede que ya use esta señal.
+- **Siguiente paso:** medir si estas 8 cifras aportan algo sobre las probabilidades del ensemble (validación cruzada dentro de validación, como EXP-050). Si no aportan, la idea se cierra.
 
 ### EXP-054: El extremo sin entrenamiento: CLIP zero-shot (IDEA-026)
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** ninguna · **Estado:** preparado (`tools/clip_zeroshot.py`)
 - **Hipótesis:** un modelo visión-lenguaje [R62] reconoce sin ninguna etiqueta de xView las clases con forma clara desde arriba (aviones, barcos, tanques), y falla en las que se distinguen por tamaño (vehículos). La diferencia por clase señala dónde está el salto de dominio.
 - **Cambio:** CLIP ViT-B/16 (preset `clip_vit_base_patch16` de keras-hub). Zero-shot con 3 plantillas de texto fijadas antes de ejecutar (no se ajustan en validación) y su media. Además, una sonda lineal sobre los mismos embeddings de imagen, comparable con EXP-052.
 - **Fundamento:** [R62] (*prompt ensembling* y sondas lineales sobre CLIP).
-- **Coste:** minutos de GPU; en el mismo trabajo que EXP-052.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajo 1350741 (A100, 3 min). El primer intento (1350738) falló al resolver la carpeta del preset (CHG-040).
+- **Resultados (validación, 1 875 imágenes):**
+  - **Zero-shot:** «a satellite image of a {}» 0,216; «an aerial photo of a {}» 0,164; «a top-down view of a {} seen from above» 0,192; media de las 3 plantillas 0,186. Es el nivel de la clase mayoritaria (0,191). Por clase, con la primera plantilla: Cargo plane 0,89, Dump truck 0,58, Helipad 0,55; Bus 0,01, Fishing vessel 0,03, Shipping container 0,07.
+  - **Sonda lineal sobre los mismos embeddings:** 0,709 (Helipad 1,00, Cargo plane 0,95, Small car 0,86, Building 0,86; Truck 0,35, Bus 0,52, Dump truck 0,52).
+- **Conclusión:** la hipótesis se confirma en lo cualitativo: sin etiquetas, CLIP solo reconoce bien las formas inconfundibles (aviones, helipuertos). Pero el conjunto queda en el nivel del azar ponderado: el texto «de foto» no se alinea con estos recortes. Con las etiquetas, sus features congeladas llegan a 0,709. Es mucho, pero menos que cualquier modelo desde cero de la entrega 3 (0,800-0,808): las features genéricas sin adaptar no bastan. Los vehículos siguen siendo lo difícil.
 
 ## Registro de cambios (CHG)
 
@@ -1556,7 +1564,11 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
   - `keras-hub==0.25.1` en el venv. Es la última versión compatible con Keras 3.12.4: la 0.32 obligaba a pasar a Keras 3.15.1, y se descartó para no romper la comparabilidad con CHG-006. Trae `tensorflow-text==2.21.1`. `pip check` sin conflictos.
   - Pesos de ImageNet de las 6 arquitecturas en `~/.keras/models` (444 MB).
   - Presets de ViT-B/16, CLIP ViT-B/16 y DINOv2-B en `SCRATCH/y404034/kagglehub` (1,6 GB, se pueden volver a descargar), descargados desde el nodo de acceso. No se da por hecho que los nodos de cómputo tengan internet.
-- **`tools/tl_smoke.py`:** prueba rápida en GPU de cada backbone (normalización, pesos cargados frente a aleatorios, paso de entrenamiento congelado y sin congelar con determinismo, `.keras` guardado y cargado, tiempo por paso para estimar el coste por época). *Pendiente de ejecutar.*
+- **`tools/tl_smoke.py`:** prueba rápida en GPU de cada backbone (normalización, pesos cargados frente a aleatorios, paso de entrenamiento congelado y sin congelar con determinismo, `.keras` guardado y cargado, tiempo por paso para estimar el coste por época).
+  - **Primer intento (1350736):** falló en los 8 por dos bugs, que se corrigieron: el test leía la salida de la base anidada fuera del grafo (KeyError de Keras 3), y la carpeta del preset chocaba con los marcadores `N.complete` de kagglehub (`architectures.preset_path`).
+  - **Segundo intento (1350740, A100):** los 8 pasan. Normalización igual a la oficial; base congelada sin cambios tras un paso; `.keras` guardado y cargado con las mismas predicciones (DINOv2: 1,1e-4).
+  - **Coste estimado por época** (16 871 imágenes, batch 64, 224 px, en A100; en L40S, la CNN de la entrega 3 iba 2,2 veces más rápida): VGG16 37 s, InceptionV3 44 s, ResNet50 54 s, DenseNet121 76 s, EfficientNetV2-S 81 s, ViT-B/16 92 s, DINOv2-B 116 s, ConvNeXt-T 131 s.
+- **DINOv3 (añadido el 2026-10-28):** `HUB` incluye `dinov3_l_web` (LVD-1689M) y `dinov3_l_sat` (SAT-493M), dos ViT-L/16 de 303 M de parámetros con la misma arquitectura [R75]. La normalización de todos los presets de `HUB` se lee ahora de su `image_converter.json`: la versión de satélite tiene media y desviación propias. Están en la lista final de EXP-052. Aún no se ha probado su fine-tuning.
 - **Herramientas de exploración:** `tools/layer_probe.py` (EXP-052), `tools/scale_fingerprint.py` (EXP-053) y `tools/clip_zeroshot.py` (EXP-054).
 
 ## Incidencias (ISS)
@@ -1781,10 +1793,11 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 ### IDEA-026: CLIP zero-shot como extremo del espectro de transferencia · en prueba → EXP-054
 - **Qué / por qué:** ver EXP-054 [R62].
 
-### IDEA-027: Preentreno con imágenes de satélite frente a ImageNet · pendiente de confirmar con el curso
-- **Qué:** el mismo fine-tuning con un backbone preentrenado en imágenes de satélite (p. ej. SatMAE sobre fMoW [R65]) frente a uno de ImageNet de tamaño parecido. ¿Pesa más la arquitectura o el dominio del preentreno?
-- **Por qué:** [R12]. Un preentreno del mismo dominio reduce el salto.
-- **Coste/riesgo:** hay que confirmar que el curso admite pesos que no sean de ImageNet. fMoW [R71] y xView [R72] usan imágenes de DigitalGlobe/WorldView: habría que descartar que se solapen las escenas. Los pesos no están en keras-hub; habría que convertirlos.
+### IDEA-027: Dominio del preentreno: web frente a satélite con la misma arquitectura · prioridad alta (en prueba → EXP-052)
+- **Confirmado por el usuario (2026-10-28):** se pueden usar preentrenos de otras bases de datos, no solo ImageNet.
+- **Qué:** DINOv3 ViT-L/16 preentrenado en 1 689 M imágenes web (LVD) frente al mismo modelo preentrenado en 493 M imágenes de satélite (SAT-493M) [R75]. Los dos están en keras-hub. La arquitectura, el método (DINOv3) y el tamaño son idénticos: solo cambian los datos del preentreno. Es el único factor, así que la diferencia mide el dominio. Primero con sonda lineal (EXP-052) y, si la diferencia es clara, con fine-tuning.
+- **Alternativas descartadas por ahora:** SatMAE/fMoW [R65, R71] y Satlas (Swin-v2 sobre NAIP) solo existen en PyTorch y no tienen una pareja de ImageNet con la misma arquitectura. RemoteCLIP (preentreno sobre DOTA, DIOR y otros 8 conjuntos de detección; xView no está entre ellos) tampoco está en keras-hub.
+- **Riesgo de solapamiento:** SAT-493M son imágenes de Maxar, y xView también (WorldView-3) [R72]. Puede que alguna escena del test esté entre las imágenes sin etiquetar del preentreno. No hay fuga de etiquetas, pero sí una posible ventaja transductiva: se dirá en el informe. Coste: ViT-L de 303 M de parámetros. La sonda es barata; el fine-tuning, unas 3-4 veces ViT-B (estimación).
 
 ### IDEA-028: CNN frente a ViT, más allá de la accuracy · prioridad media
 - **Qué:** con la mejor CNN y el mejor ViT preentrenados y con fine-tuning: (a) en qué se fijan (Grad-CAM [R74] en la CNN, mapas de atención del token de clase en el ViT): ¿el objeto o su contexto?; (b) consistencia de la predicción entre las 4 rotaciones, porque una imagen aérea no tiene "arriba" y ImageNet sí.
@@ -2035,6 +2048,7 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **[R72]** Lam et al. (2018). *xView: Objects in Context in Overhead Imagery*. arXiv:1802.07856.
 - **[R73]** Raghu, Unterthiner, Kornblith, Zhang, Dosovitskiy (2021). *Do Vision Transformers See Like Convolutional Neural Networks?* NeurIPS.
 - **[R74]** Selvaraju et al. (2017). *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization*. ICCV.
+- **[R75]** Siméoni et al. (2025). *DINOv3*. arXiv:2508.10104. (ViT-7B destilado en ViT-L/16; variantes LVD-1689M y SAT-493M)
 
 ---
 
