@@ -97,6 +97,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-061 | 2026-10-28 | D4 | DINOv3-L web con lr 1e-5 | EXP-060_dinov3_l_web | 0,848 / 0,869 / 0,561 | −0,6 pp (ruido) | `experiments.csv` | ejecutado (no mejora) |
 | EXP-062 | 2026-10-28 | D4 | DINOv3-L web con stochastic depth 0,2 | EXP-060_dinov3_l_web | **0,857 / 0,880 / 0,597** | +0,3 pp acc, +1,1 pp mean recall, +5 pp min recall; train final 0,953 (base 0,999) | `experiments.csv` | ejecutado (mejor modelo único) |
 | EXP-063 | 2026-10-28 | D4 | Ensembles de los modelos con fine-tuning + TTA rot90_shift4 (solo validación) | EXP-060_dinov3_l_web | DINOv3 web + TTA 0,852 / 0,865; **DINOv3 web + DINOv2-B 0,859 / 0,881**; 10 modelos 0,857 / 0,877 | TTA −0,1 pp; ensemble de 2 +0,6 pp | `experiments/ensembles/EXP-063_*.json` | ejecutado |
+| EXP-064 | 2026-10-28 | D4 | Bagging de la receta de EXP-062 (DINOv3-L web, stochastic depth 0,2): 3 miembros, cada uno con su muestra bootstrap y su semilla | EXP-062 | pendiente | — | `experiments.csv`, `experiments/ensembles/EXP-064_ens_bag.json` | enviado |
+| EXP-065 | 2026-10-28 | D4 | Los 3 miembros de EXP-064 reentrenados con bootstrap de train + validación; `prediction.zip` de la entrega 4 | EXP-064 | — (sin validación; solo la nota del challenge) | — | `submissions/EXP-065/` | enviado |
 
 ---
 
@@ -1264,6 +1266,22 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **Añadir CNN no suma** (10 modelos: 0,857): los miembros más débiles diluyen a los dos mejores con un promedio simple.
   - Recordatorio: los miembros se eligieron con esta validación, así que estas cifras tienen un sesgo leve al alza.
 
+### EXP-064: Bagging de DINOv3-L web con stochastic depth (modelo de la entrega 4)
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-062 (0,857 / 0,880, modelo único, todo el train) · **Estado:** enviado (`sweep.py d4_bag_s1..s3` y `eval_d4_bag`)
+- **Decisión del usuario (2026-10-28):** el modelo de la entrega 4 es la receta de EXP-062 con bagging.
+- **Hipótesis:** cada miembro se entrena con una muestra bootstrap distinta del train (N extracciones con reemplazo, ~63,2 % de imágenes únicas) y su semilla, y el promedio de sus probabilidades reduce la varianza [R54]. **En contra:** en la entrega 3 el bagging perdió 1,9 pp frente al ensemble de semillas (EXP-047), porque cada miembro ve un 37 % menos de imágenes únicas [R55]. Con un modelo preentrenado la pérdida de datos podría doler menos, porque las features ya vienen aprendidas. Es lo que mide este experimento.
+- **Cambio:** `bootstrap=True`, semillas 1, 2 y 3, receta de EXP-062 sin tocar. Ensemble: media de las softmax, sin TTA (EXP-063: no ayuda a DINOv3).
+- **Comparación:** el ensemble frente a EXP-062 (un modelo con todo el train). No hay un ensemble de semillas de DINOv3 con todo el train para separar el efecto del bootstrap del de promediar: costaría 3 runs más (~2 h cada uno).
+- **Coste:** 3 trabajos de ~2,2 h en paralelo (A100) + 1 corto de evaluación.
+- **Resultados:** pendiente.
+
+### EXP-065: Reentrenamiento con train + validación y envío de la entrega 4
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-064 · **Estado:** enviado (`sweep.py d4_full_s1..s3` y `submit_d4`), encadenado con dependencias de SLURM a EXP-064
+- **Cambio:** como EXP-051 (IDEA-019): cada miembro, con la configuración exacta de su run de EXP-064 (`full_cfg`), se entrena con el bootstrap de las 18 746 imágenes (train + validación) hasta su mejor época, repitiendo sus bajadas de lr. Predicción del test con los 3 miembros, sin TTA, promediada → `submissions/EXP-065/prediction.zip`.
+- **Aviso:** no queda validación (sus métricas en `experiments.csv` son sobre imágenes vistas). La única medida es la nota del challenge, un solo envío (DEC-020).
+- **Coste:** 3 trabajos de ~1,5 h + la predicción (~15 min).
+- **Resultados:** pendiente.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1731,6 +1749,10 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 ### CHG-043: Drop path correcto para DINOv2 / DINOv3 (2026-10-28)
 - Resuelve ISS-022. `architectures.py` sustituye `build` y `call` de `DINOV2DropPath` y `DINOV3DropPath` (parche en el proyecto; el paquete instalado no se toca). La forma del ruido es `(batch dinámico, 1, 1)` y la máscara es `floor(keep + U[0, 1))`, escalada por 1 / keep [R76]. Hay un `SeedGenerator` por capa, sembrado por `keras.utils.set_random_seed`.
 - Comprobado en CPU dentro de un `tf.function` con tasa 0,5: salidas solo 0 o 2, el 52,4 % de las muestras se anulan, y en inferencia la capa es la identidad.
+
+### CHG-044: Envío del test generalizado (2026-10-28)
+- `sweep.py`: la predicción del test y el zip de `submit_full` (EXP-051) pasan a `_submit(exp_id, runs, res, tta)`, que también usa `submit_d4` (EXP-065). Para EXP-051 hace lo mismo que antes: mismos modelos, TTA `rot90_shift4`, mismo formato y mismas rutas.
+- Funciones nuevas: `d4_bag_s1..s3` y `eval_d4_bag` (EXP-064), `d4_full_s1..s3` y `submit_d4` (EXP-065).
 
 ## Incidencias (ISS)
 

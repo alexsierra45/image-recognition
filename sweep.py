@@ -920,30 +920,35 @@ for _s in SEEDS:   # one SLURM job per seed (4 models each): sbatch ... slurm/ru
 def submit_full():
     # EXP-051: test prediction of the 12 train+validation models with TTA rot90_shift4, averaged, in the format of the
     # notebook's prediction.json -> submissions/EXP-051/prediction.zip. Test probabilities are not analysed (DEC-020).
+    _submit('EXP-051', [seeded('EXP-051_full_%s' % arch, s) for arch in FULL_REF for s in SEEDS], 112, 'rot90_shift4')
+
+
+def _submit(exp_id, runs, res, tta):
+    """Mean of the test probabilities of runs (with tta) -> submissions/<exp_id>/prediction.zip and
+    experiments/ensembles/<exp_id>_test_probs.npz. Test probabilities are not analysed (DEC-020)."""
     import json
     import zipfile
     import keras
     from experiment_utils import EXP_DIR, MODELS_DIR, predict_tta
     from xview_data import CLASS_NAMES, ROOT, list_test_files, load_cache
-    x_test = load_cache('test', 112)
+    x_test = load_cache('test', res)
     probs = []
-    for arch in FULL_REF:
-        for s in SEEDS:
-            model = keras.models.load_model(os.path.join(MODELS_DIR, seeded('EXP-051_full_%s' % arch, s) + '.keras'))
-            probs.append(predict_tta(model, x_test, np.arange(len(x_test)), 'rot90_shift4'))
-            keras.backend.clear_session()
-            print('predicted', seeded('EXP-051_full_%s' % arch, s), flush=True)
+    for r in runs:
+        model = keras.models.load_model(os.path.join(MODELS_DIR, r + '.keras'))
+        probs.append(predict_tta(model, x_test, np.arange(len(x_test)), tta))
+        keras.backend.clear_session()
+        print('predicted', r, flush=True)
     p = np.mean(probs, 0)
     pos = {f: i for i, f in enumerate(list_test_files())}
     base = json.load(open(os.path.join(ROOT, 'prediction.json')))
     for a in base['annotations'].values():
         a['category_id'] = CLASS_NAMES[int(np.argmax(p[pos[a['image_id']]]))]
-    d = os.path.join(ROOT, 'submissions', 'EXP-051')
+    d = os.path.join(ROOT, 'submissions', exp_id)
     os.makedirs(d, exist_ok=True)
     json.dump(base, open(os.path.join(d, 'prediction.json'), 'w'))
     with zipfile.ZipFile(os.path.join(d, 'prediction.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
         z.write(os.path.join(d, 'prediction.json'), arcname='prediction.json')
-    np.savez(os.path.join(EXP_DIR, 'ensembles', 'EXP-051_test_probs.npz'), test_tta=p)
+    np.savez(os.path.join(EXP_DIR, 'ensembles', exp_id + '_test_probs.npz'), test_tta=p)
     print('submission ->', os.path.join(d, 'prediction.zip'), flush=True)
 
 
@@ -1051,6 +1056,44 @@ def eval_d4_ensembles():
     import ensemble_eval as ee
     for ens_id, runs in D4_ENSEMBLES.items():
         ee.main(ens_id, runs, 'rot90_shift4', with_train=False)
+
+
+# EXP-061 / EXP-062 (seed 1): lr 1e-5 does not help (0.848); stochastic depth 0.2 gives the best single model, 0.857 / 0.880,
+# train 0.953 instead of 0.999. Final model of delivery 4 (user's choice): that recipe with bagging (Breiman 1996).
+D4_FINAL = merge_cfg(D4_VIT, arch='dinov3_l_web', batch_size=32, drop_path=0.2)
+
+
+def d4_bag(seeds=SEEDS):
+    # EXP-064: 3 members, each the EXP-062 recipe on its own bootstrap sample of the training split (bootstrap=True) and seed
+    for seed in seeds:
+        run_isolated(seeded('EXP-064_bag_dinov3_dp', seed), 'EXP-064', 'd4', 'EXP-062 recipe on a bootstrap sample (bagging)',
+                     merge_cfg(D4_FINAL, seed=seed, bootstrap=True))
+
+
+def eval_d4_bag():
+    # EXP-064: the bagged ensemble on validation, without TTA (EXP-063: TTA does not help DINOv3)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
+    import ensemble_eval as ee
+    ee.main('EXP-064_ens_bag', [seeded('EXP-064_bag_dinov3_dp', s) for s in SEEDS], None, with_train=False)
+
+
+def d4_full(seeds=SEEDS):
+    # EXP-065 (as EXP-051): each bagging member retrained on a bootstrap sample of train + validation, up to its best epoch
+    # with its lr drops replayed (full_cfg keeps bootstrap and seed, so the sample is drawn from the 18 746 images)
+    for seed in seeds:
+        ref = seeded('EXP-064_bag_dinov3_dp', seed)
+        run_isolated(seeded('EXP-065_full_bag_dinov3_dp', seed), 'EXP-065', 'd4', 'train+val retraining of %s' % ref,
+                     full_cfg(ref), notes='train_on_all: validation used for training, val metrics not a measure')
+
+
+def submit_d4():
+    # EXP-065: test prediction of the 3 train+validation members, no TTA, averaged -> submissions/EXP-065/prediction.zip
+    _submit('EXP-065', [seeded('EXP-065_full_bag_dinov3_dp', s) for s in SEEDS], 224, None)
+
+
+for _s in SEEDS:   # one SLURM job per member: sbatch ... slurm/run.sbatch sweep.py d4_bag_s1
+    globals()['d4_bag_s%d' % _s] = lambda s=_s: d4_bag([s])
+    globals()['d4_full_s%d' % _s] = lambda s=_s: d4_full([s])
 
 
 def magerit_ref():
