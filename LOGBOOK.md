@@ -17,7 +17,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 
 | | |
 |---|---|
-| Etapa del curso | **Entrega 3: CNN propias frente a arquitecturas conocidas, desde cero** (plan en DEC-017), lista para cerrar: notebook EXP-046 + `prediction.zip` de EXP-051. **Entrega 4 (transfer learning)** a continuación. Las dos comparten un solo informe y unas solas slides, que se entregan con la 4 (DEC-021). Entregas 1 y 2 cerradas (etiquetas `delivery-01`, `delivery-02`) |
+| Etapa del curso | **Entrega 4: transfer learning** (DEC-022: espectro de transferencia, una semilla para explorar). Entrega 3 cerrada (etiqueta `delivery-03`: notebook EXP-046 + `prediction.zip` de EXP-051, test 81,65 %). Las entregas 3 y 4 comparten un solo informe y unas solas slides, que se entregan con la 4 (DEC-021). Entregas 1 y 2 cerradas |
 | Entorno | **Magerit** (CHG-029): `.venv` con Python 3.13.5 y TF 2.21; runs por SLURM en `standard-gpu` (`slurm/run.sbatch`); GPU verificada (A100, trabajo 1344317). Antes, WSL2 con una RTX 4050 (CHG-006). Caché `uint8` (en SCRATCH) y barridos con `sweep.py` (CHG-007) |
 | Mejor experimento | Con criterio de accuracy (DEC-019), a 112 px empatan dentro del ruido VGG16-BN (**EXP-045**, 0,805), InceptionV3 (0,803), ResNet50 (0,800) y la **CNN propia a 112 px (EXP-043, 0,799 ± 0,002, con 5 veces menos parámetros)**. CNN propia a 32 px: EXP-042_shift2 (0,790). Receta común: sin tratamiento del desbalance, rotaciones + desplazamientos, monitor `val_accuracy`. Mejor ffNN: EXP-018 (etiqueta `ffnn-full-plan`) |
 | Entrega 2 (DEC-009) | Regularización; modelo `EXP-021_final` (BN + rotaciones de 90°): 0,643 ± 0,011 / 0,646 ± 0,015. **`ffNN_example.ipynb` entrena ahora este modelo** (CHG-019, run idéntico a la semilla 1). Documentos ampliados al nivel de la entrega 1 (CHG-020): paquete listo para Overleaf |
@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **EXP-051 (2026-10-27): el ensemble de 12 reentrenado con train + validación da 81,65 % en test (+0,47 pp sobre EXP-048, dentro del ruido); es el envío final (`submissions/EXP-051/prediction.zip`).** No hacer más envíos para elegir variantes (DEC-020). Después: los documentos de la entrega 3 (DEC-019, EXP-040..051) y la entrega 4 (transfer learning); IDEA-017 (EMA) queda abierta |
+| Próximo paso | **Entrega 4 (2026-10-28):** infraestructura lista (CHG-040, ISS-020). Ejecutar `tools/tl_smoke.py` (debug-gpu) y después EXP-052/053/054 (sondas, huella de escala, CLIP) en un trabajo. Con esos datos se fija la receta de fine-tuning de IDEA-023 |
 
 ## Índice de experimentos
 
@@ -85,6 +85,9 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-049 | 2026-10-27 | D3-acc | Especialistas de vehículos (4 + Other), 4 arquitecturas × 3 semillas | EXP-043/044/045 | 0,748 (dentro de los vehículos, 12) frente a 0,754 del general | — | `EXP-049_spec_*` | ejecutado (refutado) |
 | EXP-050 | 2026-10-27 | D3-acc | General + especialista: jerárquica y combinador aprendido (stacking) | EXP-048 | 0,821 (b) / 0,828 (c, CV) | — | `ensembles/EXP-050.json` | ejecutado (refutado: no significativo) |
 | EXP-051 | 2026-10-27 | D3-acc | Los 12 modelos de EXP-048 reentrenados con train + validación (épocas y lr fijadas por su run) | EXP-048 | sin validación (DEC-020) | — | `EXP-051_full_*` | test 81,65 % (+0,47 pp; envío final) |
+| EXP-052 | 2026-10-28 | D4 | Sondas lineales sobre features congeladas: por profundidad (ResNet50, VGG16; ImageNet frente a pesos aleatorios) y features finales de 8 backbones | — (sin entrenamiento de red) | pendiente | — | `experiments/probes/EXP-052.json` | preparado |
+| EXP-053 | 2026-10-28 | D4 | Huella del reescalado: espectro radial de cada recorte como pista del tamaño real | — | pendiente | — | `experiments/probes/EXP-053.json` | preparado |
+| EXP-054 | 2026-10-28 | D4 | CLIP ViT-B/16: zero-shot y sonda lineal | — | pendiente | — | `experiments/probes/EXP-054.json` | preparado |
 
 ---
 
@@ -1080,6 +1083,31 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - Frente a EXP-048: +0,47 pp de accuracy (81,18 → 81,65, unas 11 imágenes de 2 365), +2,0 de precision y +0,3 de recall. Al primero del challenge (82,16 / 82,72 / 80,14) le separan 0,5 pp de accuracy.
   - **Lectura:** la mejora va en la dirección esperada y las tres métricas suben, pero 0,5 pp en 2 365 imágenes está dentro del ruido (sin las etiquetas del test no se puede hacer McNemar; ver regla 4 de CLAUDE.md). No demuestra que train + validación sea mejor; según el protocolo fijado antes del envío, EXP-051 pasa a ser el envío final.
 
+### EXP-052: ¿Qué parte de ImageNet sirve para mirar desde arriba? Sondas lineales por capa (IDEA-024)
+- **Fecha:** 2026-10-28 · **Etapa:** transfer learning (entrega 4) · **Base:** ninguna red entrenada; el control de cada backbone es la misma arquitectura con pesos aleatorios · **Estado:** preparado (`tools/layer_probe.py`)
+- **Hipótesis:** las capas tempranas de ImageNet (bordes, texturas) transfieren a imágenes aéreas y las tardías, especializadas en objetos de fotos naturales, menos [R12]. Si la curva de accuracy por profundidad se aplana o cae al final, conviene congelar poco y hacer fine-tuning de las capas altas.
+- **Cambio:** no se entrena ninguna red. Cada backbone, congelado y a 224 px con su normalización, da features por global average pooling al final de cada etapa (ResNet50: 5 etapas; VGG16: 5 bloques). Una regresión logística (C = 1, fija, sin ajustar: DEC-020) se entrena en train y se mide en validación. Control: los mismos taps con pesos aleatorios. Además, las features finales de InceptionV3, DenseNet121, EfficientNetV2-S, ConvNeXt-T, ViT-B/16 y DINOv2-B dan una primera clasificación de los backbones antes de hacer fine-tuning de ninguno [R59].
+- **Fundamento:** [R12] mide la transferibilidad capa a capa; la sonda lineal es su versión barata y es una de las dos medidas de transferencia de [R59]. Limitación: el GAP de las capas tempranas pierde la información espacial, así que la sonda infravalora esas capas.
+- **Coste:** un trabajo de ~1-2 h en una L40S: 16 extractores × 18 746 imágenes y ~30 regresiones logísticas.
+- **Resultados:** pendiente.
+
+### EXP-053: La huella del reescalado como pista del tamaño real del objeto (IDEA-025)
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 (diagnóstico) · **Base:** ninguna · **Estado:** preparado (`tools/scale_fingerprint.py`)
+- **Hipótesis:** comprobado el 2026-10-28, los `.tif` no conservan georreferencia (transformación identidad, sin CRS) y el bbox del JSON es siempre [0, 0, 224, 224]: el tamaño real del objeto se ha perdido. Pero ampliar un recorte por un factor s deja casi sin energía las frecuencias por encima de 1/s de Nyquist, así que el espectro radial debería delatar cuánto se amplió, es decir, el tamaño del objeto. Es lo que separa Small car, Truck, Bus y Dump truck (el 57 % de los errores del ensemble, EXP-048).
+- **Cambio:** solo medida, sin red. 8 bandas radiales de la energía espectral (luminancia, ventana de Hann, log de la fracción), y regresión logística (C = 1) sobre esas 8 cifras, en las 13 clases y dentro de los 4 vehículos, frente a la clase mayoritaria. Comprobación: las rotaciones de 90° dan las mismas features.
+- **Fundamento:** heurística propia; no conozco un paper que lo aplique a este caso. Base física: el teorema de muestreo y el filtrado paso bajo de la interpolación. Aviso: el desenfoque también depende del sensor, la atmósfera o el movimiento, así que una correlación con la clase no prueba que mida el tamaño.
+- **Coste:** CPU (FFT de 18 746 imágenes), minutos. Va en el mismo trabajo que EXP-052.
+- **Éxito:** dentro de los vehículos, accuracy claramente por encima de la clase mayoritaria con solo 8 cifras. Si sale, el siguiente paso es dar estas features al modelo como entrada extra y medir si ayudan sobre la red (con validación).
+- **Resultados:** pendiente.
+
+### EXP-054: El extremo sin entrenamiento: CLIP zero-shot (IDEA-026)
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** ninguna · **Estado:** preparado (`tools/clip_zeroshot.py`)
+- **Hipótesis:** un modelo visión-lenguaje [R62] reconoce sin ninguna etiqueta de xView las clases con forma clara desde arriba (aviones, barcos, tanques), y falla en las que se distinguen por tamaño (vehículos). La diferencia por clase señala dónde está el salto de dominio.
+- **Cambio:** CLIP ViT-B/16 (preset `clip_vit_base_patch16` de keras-hub). Zero-shot con 3 plantillas de texto fijadas antes de ejecutar (no se ajustan en validación) y su media. Además, una sonda lineal sobre los mismos embeddings de imagen, comparable con EXP-052.
+- **Fundamento:** [R62] (*prompt ensembling* y sondas lineales sobre CLIP).
+- **Coste:** minutos de GPU; en el mismo trabajo que EXP-052.
+- **Resultados:** pendiente.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1514,6 +1542,23 @@ Decisión del usuario, opción (a): un solo modelo con TTA, sin pasar a un ensem
 
 ---
 
+### CHG-040: Infraestructura de transfer learning (2026-10-28)
+No cambia ningún run anterior: todas las claves nuevas tienen como valor por defecto el comportamiento de antes.
+- **`architectures.py`:**
+  - `KNOWN` incluye además DenseNet121 [R67], EfficientNetV2-S [R68] y ConvNeXt-T [R69].
+  - `known(..., weights, bn_mode)`: con `weights='imagenet'` antepone `ChannelAffine`, que reproduce el `preprocess_input` de cada módulo sobre píxeles en [0, 255] ('caffe': BGR y la media de ImageNet restada; 'tf': [−1, 1]; 'torch': media y desviación de ImageNet). EfficientNetV2 y ConvNeXt ya traen la suya dentro. Verificado en el nodo de acceso: diferencia máxima con el oficial de 0 (VGG16, ResNet50), 1,2e-7 (InceptionV3) y 4,8e-7 (DenseNet121).
+  - `ChannelAffine` es una capa registrada (`xview>ChannelAffine`), así que los `.keras` se cargan sin `safe_mode=False`.
+  - `HUB`: ViT-B/16 [R61] y DINOv2-B [R63] de keras-hub, siempre preentrenados. La feature es el token de clase de la última capa.
+  - `bn_mode='frozen'` llama a la base con `training=False`: la BatchNorm conserva las estadísticas de ImageNet aunque se hagan fine-tuning de sus pesos (guía de transfer learning de Keras [R70]). Con `'train'` se adaptan al dominio nuevo, que es la idea de AdaBN [R66]. Es un factor que se probará, no una decisión.
+  - `backbone_of(model)` devuelve la base anidada.
+- **`experiment_utils.py`:** claves nuevas `weights`, `freeze` (solo se entrena la cabeza), `bn_mode` e `init_from` (inicializa con los pesos de otro run: la segunda fase de LP-FT [R60]).
+- **Entorno:**
+  - `keras-hub==0.25.1` en el venv. Es la última versión compatible con Keras 3.12.4: la 0.32 obligaba a pasar a Keras 3.15.1, y se descartó para no romper la comparabilidad con CHG-006. Trae `tensorflow-text==2.21.1`. `pip check` sin conflictos.
+  - Pesos de ImageNet de las 6 arquitecturas en `~/.keras/models` (444 MB).
+  - Presets de ViT-B/16, CLIP ViT-B/16 y DINOv2-B en `SCRATCH/y404034/kagglehub` (1,6 GB, se pueden volver a descargar), descargados desde el nodo de acceso. No se da por hecho que los nodos de cómputo tengan internet.
+- **`tools/tl_smoke.py`:** prueba rápida en GPU de cada backbone (normalización, pesos cargados frente a aleatorios, paso de entrenamiento congelado y sin congelar con determinismo, `.keras` guardado y cargado, tiempo por paso para estimar el coste por época). *Pendiente de ejecutar.*
+- **Herramientas de exploración:** `tools/layer_probe.py` (EXP-052), `tools/scale_fingerprint.py` (EXP-053) y `tools/clip_zeroshot.py` (EXP-054).
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
@@ -1595,6 +1640,9 @@ EXP-021 cambió las paciencias de EarlyStopping (15 → 25) y de ReduceLROnPlate
 - **Resolución:** `mean_probs` convierte a float64. El combinador se mueve (los pesos de EXP-050) y el resultado de (c) pasa de 0,8251 a 0,8277. Las conclusiones de EXP-050 se sacan solo de la ejecución corregida.
 
 ---
+
+### ISS-020: La normalización de entrada de la entrega 3 no vale para pesos de ImageNet · resuelta (→ CHG-040)
+`build_model` escalaba la entrada a [0, 1] (`norm='scale'`) para todas las arquitecturas. Era correcto desde cero, pero cada checkpoint de ImageNet espera la normalización con que se entrenó (VGG16 y ResNet50: BGR con la media restada, en [0, 255]; InceptionV3: [−1, 1]; DenseNet: media y desviación de ImageNet). Con [0, 1], las features preentrenadas empezarían degradadas y el transfer learning se infravaloraría. Resolución: los modelos preentrenados usan `norm='raw'` y su `ChannelAffine` (CHG-040), verificada contra el `preprocess_input` oficial.
 
 ## Ideas pendientes (backlog)
 
@@ -1718,6 +1766,35 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Éxito:** superar al general solo (0,825).
 
 ---
+
+### IDEA-023: La comparación que pide el curso: VGG16, ResNet50 e InceptionV3 preentrenadas frente a desde cero · prioridad alta
+- **Qué:** las tres arquitecturas de la entrega 3 con pesos de ImageNet, con la receta de fine-tuning que salga de EXP-052 y de una prueba de LP-FT [R60] en ResNet50: primero solo la cabeza y después todo con una lr menor, y BN congelada o adaptada [R66, R70]. Se comparan con sus runs desde cero (EXP-044/045, 3 semillas cada uno), con una semilla por variante (DEC-022).
+- **Por qué:** es el núcleo del enunciado de la entrega 4. La transferibilidad baja con la distancia entre dominios [R12], y de ImageNet a imágenes aéreas hay mucha.
+- **Coste/riesgo:** ~45 min por run a 224 px (estimación: hay que confirmarla con `tl_smoke`). **Éxito:** se informa la ganancia por arquitectura; no hay umbral.
+
+### IDEA-024: Sondas lineales por profundidad · en prueba → EXP-052
+- **Qué / por qué:** ver EXP-052. Decide cuánto congelar con un dato, no por convención [R12, R59].
+
+### IDEA-025: Recuperar la escala perdida desde la huella del reescalado · en prueba → EXP-053
+- **Qué / por qué:** ver EXP-053. Heurística propia que ataca el error dominante (las confusiones entre vehículos).
+
+### IDEA-026: CLIP zero-shot como extremo del espectro de transferencia · en prueba → EXP-054
+- **Qué / por qué:** ver EXP-054 [R62].
+
+### IDEA-027: Preentreno con imágenes de satélite frente a ImageNet · pendiente de confirmar con el curso
+- **Qué:** el mismo fine-tuning con un backbone preentrenado en imágenes de satélite (p. ej. SatMAE sobre fMoW [R65]) frente a uno de ImageNet de tamaño parecido. ¿Pesa más la arquitectura o el dominio del preentreno?
+- **Por qué:** [R12]. Un preentreno del mismo dominio reduce el salto.
+- **Coste/riesgo:** hay que confirmar que el curso admite pesos que no sean de ImageNet. fMoW [R71] y xView [R72] usan imágenes de DigitalGlobe/WorldView: habría que descartar que se solapen las escenas. Los pesos no están en keras-hub; habría que convertirlos.
+
+### IDEA-028: CNN frente a ViT, más allá de la accuracy · prioridad media
+- **Qué:** con la mejor CNN y el mejor ViT preentrenados y con fine-tuning: (a) en qué se fijan (Grad-CAM [R74] en la CNN, mapas de atención del token de clase en el ViT): ¿el objeto o su contexto?; (b) consistencia de la predicción entre las 4 rotaciones, porque una imagen aérea no tiene "arriba" y ImageNet sí.
+- **Por qué:** ViT tiene menos sesgo inductivo de localidad [R61] y representaciones más uniformes entre capas [R73]. Con 18 000 imágenes, solo funciona preentrenado y con augmentation fuerte [R64].
+- **Coste/riesgo:** ViT-B tiene 86 M de parámetros, unas 2-3 veces el coste de ResNet50 (pendiente de `tl_smoke`). **Éxito:** es un análisis; cualquier resultado sirve para el informe.
+
+### IDEA-029: Destilar el mejor modelo preentrenado en la CNN propia de 112 px · prioridad media
+- **Qué:** la CNN de la entrega 3 (EXP-043) aprende de las probabilidades suavizadas del mejor modelo de la entrega 4, además de las etiquetas [R56].
+- **Por qué:** si mejora, el conocimiento de ImageNet llega a una red que nunca lo vio. Une las entregas 3 y 4 en el informe único (DEC-021).
+- **Coste/riesgo:** hace falta predecir train con el profesor (con TTA, que no toca validación) y añadir la pérdida de destilación a `run_experiment`. **Éxito:** +≥ 1 pp de val accuracy sobre EXP-043 con la misma receta.
 
 ## Decisiones (DEC)
 
@@ -1875,6 +1952,13 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **Informe y slides:** una sola carpeta de fuentes `reports/delivery_03_04/` (`make bundle D=03_04`), que genera `delivery_03_04_report.tex` / `delivery_03_04_slides.tex` en el proyecto de Overleaf (DEC-011). Los scripts toman el nombre de la carpeta (`project_paths.name`), así que no hace falta cambiarlos. Su base es el modelo final de la entrega 2 y su historia es «desde cero → transfer learning», que es justo la comparación que pide la entrega 4 (DEC-009). No se crean `delivery_03/` ni `delivery_04/`.
 - **Consecuencia:** el informe se escribe cuando estén los resultados de TL; hasta entonces no se generan los documentos de la entrega 3 por separado.
 
+### DEC-022: En la entrega 4 se explora con una semilla y se compara con los runs desde cero que ya existen (2026-10-28)
+**Decisión del usuario** ("¿es necesario seguir usando las 3 semillas?"), siguiendo la recomendación.
+- **Exploración con una semilla (seed 1):** en la entrega 3 el ruido entre semillas fue pequeño (VGG16-BN 0,805 ± 0,003), así que diferencias de 2-3 pp se ven con una sola. Partiendo de los mismos pesos preentrenados, el ruido debería ser aún menor: solo cambian la cabeza y el orden de los datos. Hay que confirmarlo con el primer modelo que se repita.
+- **3 semillas solo** cuando dos opciones queden a menos de ~1 pp y la decisión importe (regla 4 de CLAUDE.md), y en el modelo final presentado.
+- **Sin repetir nada desde cero:** cada modelo preentrenado se compara con la media ± desviación de su arquitectura en EXP-043/044/045.
+- **Enfoque de la entrega (petición del usuario, menos esquemático):** el hilo es un espectro de transferencia, de cero entrenamiento (CLIP, EXP-054) a features congeladas (EXP-052) y fine-tuning (IDEA-023), con ideas que atacan el error dominante (IDEA-025) y unen las dos entregas (IDEA-029).
+
 ## Referencias externas
 
 - **[R1]** LeCun, Bottou, Orr, Müller (1998). *Efficient BackProp*. En *Neural Networks: Tricks of the Trade*, Springer.
@@ -1935,6 +2019,22 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **[R56]** Hinton, Vinyals, Dean (2015). *Distilling the Knowledge in a Neural Network*. arXiv:1503.02531. (§5: modelos especialistas para grupos de clases confusas, con una clase "cajón" para el resto)
 - **[R57]** Wolpert (1992). *Stacked Generalization*. Neural Networks, 5(2), 241-259.
 - **[R58]** Yan, Zhang, Piramuthu, Jagadeesh, DeCoste, Di, Yu (2015). *HD-CNN: Hierarchical Deep Convolutional Neural Networks for Large Scale Visual Recognition*. ICCV.
+- **[R59]** Kornblith, Shlens, Le (2019). *Do Better ImageNet Models Transfer Better?* CVPR. (sondas lineales y fine-tuning como medidas de transferencia)
+- **[R60]** Kumar, Raghunathan, Jones, Ma, Liang (2022). *Fine-Tuning can Distort Pretrained Features and Underperform Out-of-Distribution*. ICLR. (LP-FT: primero la cabeza, después todo)
+- **[R61]** Dosovitskiy et al. (2021). *An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale*. ICLR.
+- **[R62]** Radford et al. (2021). *Learning Transferable Visual Models From Natural Language Supervision*. ICML. (CLIP)
+- **[R63]** Oquab et al. (2024). *DINOv2: Learning Robust Visual Features without Supervision*. TMLR.
+- **[R64]** Steiner, Kolesnikov, Zhai, Wightman, Uszkoreit, Beyer (2022). *How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers*. TMLR.
+- **[R65]** Cong et al. (2022). *SatMAE: Pre-training Transformers for Temporal and Multi-Spectral Satellite Imagery*. NeurIPS.
+- **[R66]** Li, Wang, Shi, Liu, Hou (2016). *Revisiting Batch Normalization For Practical Domain Adaptation*. arXiv:1603.04779. (AdaBN)
+- **[R67]** Huang, Liu, van der Maaten, Weinberger (2017). *Densely Connected Convolutional Networks*. CVPR.
+- **[R68]** Tan, Le (2021). *EfficientNetV2: Smaller Models and Faster Training*. ICML.
+- **[R69]** Liu, Mao, Wu, Feichtenhofer, Darrell, Xie (2022). *A ConvNet for the 2020s*. CVPR. (ConvNeXt)
+- **[R70]** Chollet. *Transfer learning & fine-tuning*. Guía de Keras, https://keras.io/guides/transfer_learning/ (BatchNorm en modo inferencia al descongelar).
+- **[R71]** Christie, Fendley, Wilson, Mukherjee (2018). *Functional Map of the World*. CVPR. (fMoW)
+- **[R72]** Lam et al. (2018). *xView: Objects in Context in Overhead Imagery*. arXiv:1802.07856.
+- **[R73]** Raghu, Unterthiner, Kornblith, Zhang, Dosovitskiy (2021). *Do Vision Transformers See Like Convolutional Neural Networks?* NeurIPS.
+- **[R74]** Selvaraju et al. (2017). *Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization*. ICCV.
 
 ---
 

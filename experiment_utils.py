@@ -41,7 +41,7 @@ DEFAULT_CFG = {
     # data
     'res': 224, 'stratify': True, 'seed': 1,
     # model
-    'arch': 'mlp',            # 'mlp' (deliveries 1-2) | 'cnn' (own CNN) | 'vgg16' | 'vgg16_bn' | 'resnet50' | 'inception_v3' | 'mobilenet_v2'
+    'arch': 'mlp',            # 'mlp' (deliveries 1-2) | 'cnn' (own CNN) | 'vgg16_bn' | architectures.KNOWN | architectures.HUB (ViT)
     'norm': 'raw',            # 'raw' (pixels in [0, 255]) | 'scale' (Rescaling 1/255) | 'standardize' (per-channel train mean/std)
     'input_relu': False,      # the original Activation('relu') right after Flatten (ISS-001)
     'pool': 1,                # >1: AveragePooling2D(pool) right after the input scaling (res 32 + pool 2 = area to 16: EXP-027)
@@ -58,6 +58,11 @@ DEFAULT_CFG = {
     'head': 'gap',            # 'gap' (global average pooling) | 'flatten'
     'head_dense': 0,          # units of a hidden Dense layer in the head (0 = none)
     'head_dropout': 0.0,      # Dropout right before the output layer (CNN only)
+    # transfer learning (delivery 4, CHG-040): pre-trained backbones take raw pixels (norm 'raw') and normalise inside
+    'weights': None,          # None (from scratch) | 'imagenet' (KNOWN archs; HUB archs are always pre-trained)
+    'freeze': False,          # True: backbone not trainable, only the head learns (linear probe; stage 1 of LP-FT)
+    'bn_mode': 'train',       # 'train' | 'frozen' (backbone in inference mode: BatchNorm keeps the ImageNet statistics)
+    'init_from': None,        # run id whose saved weights initialise the model (stage 2 of LP-FT: same architecture)
     'loss': 'ce',             # 'ce' | 'logit_adjust' (logits + la_tau * log prior during training: Menon et al. 2021)
     'la_tau': 1.0,
     'precision': 'float32',   # 'float32' | 'mixed_float16' (softmax kept in float32)
@@ -339,8 +344,10 @@ def build_model(cfg, data, n_classes=NUM_CLASSES):
         x = architectures.custom_cnn(x, cfg)
     elif cfg['arch'] == 'vgg16_bn':
         x = architectures.vgg16_bn(x, cfg)
+    elif cfg['arch'] in architectures.HUB:
+        x = architectures.hub(cfg['arch'], x, r, cfg['bn_mode'])
     else:
-        x = architectures.known(cfg['arch'], x, r // cfg['pool'] if cfg['pool'] > 1 else r)
+        x = architectures.known(cfg['arch'], x, r // cfg['pool'] if cfg['pool'] > 1 else r, cfg['weights'], cfg['bn_mode'])
     if cfg['head_dropout']:
         x = layers.Dropout(cfg['head_dropout'])(x)
     reg = regularizers.l2(cfg['l2']) if cfg['l2'] else None
@@ -496,6 +503,10 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
         tr = np.random.default_rng([cfg['seed'], 2]).choice(tr, size=len(tr), replace=True)
 
     model = build_model(cfg, data, nc)
+    if cfg['init_from']:
+        model.load_weights(os.path.join(MODELS_DIR, cfg['init_from'] + '.keras'))
+    if cfg['freeze']:
+        architectures.backbone_of(model).trainable = False   # before compile, so only the head is optimised
     if cfg['loss'] == 'logit_adjust':
         prior = np.bincount(y[tr], minlength=nc) / len(tr)
         loss = LogitAdjustedCE(np.log(prior), cfg['la_tau'], cfg['label_smoothing'])

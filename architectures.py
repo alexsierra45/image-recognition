@@ -1,19 +1,70 @@
 """Convolutional architectures for delivery 3 (DEC-015..DEC-017), used by experiment_utils.build_model.
 
 - custom_cnn: our own CNN, built from cfg keys (conv_blocks, convs_per_block, kernel, downsample, head, head_dense).
-- known: popular architectures from keras.applications, trained from scratch (weights=None), with the same head
-  for all of them (global average pooling -> the Dense(13) added by build_model). They are the architectures that
-  delivery 4 will use with ImageNet weights, so "from scratch vs pre-trained" is a direct comparison (DEC-015).
+- known: popular architectures from keras.applications, from scratch (weights=None, delivery 3) or with ImageNet
+  weights (delivery 4), with the same head for all of them (global average pooling -> the Dense(13) added by
+  build_model), so "from scratch vs pre-trained" is a direct comparison (DEC-015).
+- hub: Vision Transformers from keras-hub presets (ViT, DINOv2), pre-trained only; the class token is the feature.
+Pre-trained backbones get the input normalisation they were trained with (ChannelAffine, ISS-020): the pipeline feeds
+them raw pixels in [0, 255] (cfg norm='raw').
 """
+import os
+
 import keras
-from keras import layers, regularizers
+import keras_hub   # noqa: F401  (registers the keras-hub classes, also needed to load saved ViT models)
+from keras import layers, ops, regularizers
 
 KNOWN = {
     'vgg16': keras.applications.VGG16,              # Simonyan & Zisserman (2015)
     'resnet50': keras.applications.ResNet50,        # He et al. (2016)
     'inception_v3': keras.applications.InceptionV3,  # Szegedy et al. (2016), GoogLeNet family; needs >= 75 px
     'mobilenet_v2': keras.applications.MobileNetV2,  # Sandler et al. (2018), lightweight reference
+    'densenet121': keras.applications.DenseNet121,  # Huang et al. (2017)
+    'efficientnet_v2_s': keras.applications.EfficientNetV2S,  # Tan & Le (2021)
+    'convnext_tiny': keras.applications.ConvNeXtTiny,  # Liu et al. (2022)
 }
+
+# Input normalisation of each ImageNet checkpoint, on pixels in [0, 255] (the preprocess_input of its keras.applications
+# module): 'caffe' = RGB -> BGR and the ImageNet BGR mean subtracted; 'tf' = [-1, 1]; 'torch' = /255 then ImageNet
+# mean/std. EfficientNetV2 and ConvNeXt carry their own preprocessing layers inside the model (None).
+IMAGENET_MEAN, IMAGENET_STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
+PREPROCESS = {'vgg16': 'caffe', 'resnet50': 'caffe', 'inception_v3': 'tf', 'mobilenet_v2': 'tf', 'densenet121': 'torch',
+              'efficientnet_v2_s': None, 'convnext_tiny': None}
+
+# keras-hub presets (pre-trained only), resolved in KAGGLEHUB_CACHE (downloaded on the login node: no internet is assumed
+# on the compute nodes). Scale and offset are those of each preset's image_converter.json.
+HUB = {
+    'vit_b16': {'cls': 'ViTBackbone', 'preset': 'vit_base_patch16_224_imagenet', 'mode': 'tf'},   # Dosovitskiy et al. (2021)
+    'dinov2_b': {'cls': 'DINOV2Backbone', 'preset': 'dinov2_base', 'mode': 'torch'},              # Oquab et al. (2024)
+}
+
+
+def affine_params(mode):
+    """(scale, offset, bgr) such that x' = flip(x) * scale + offset reproduces each normalisation on [0, 255] pixels."""
+    if mode == 'caffe':
+        return [1.0, 1.0, 1.0], [-103.939, -116.779, -123.68], True
+    if mode == 'tf':
+        return [1 / 127.5] * 3, [-1.0] * 3, False
+    if mode == 'torch':
+        return [1 / (255 * s) for s in IMAGENET_STD], [-m / s for m, s in zip(IMAGENET_MEAN, IMAGENET_STD)], False
+    raise ValueError(mode)
+
+
+@keras.saving.register_keras_serializable(package='xview')
+class ChannelAffine(layers.Layer):
+    """Per-channel x * scale + offset, optionally after RGB -> BGR (the 'caffe' mode of VGG16 / ResNet50)."""
+
+    def __init__(self, scale, offset, bgr=False, **kwargs):
+        super().__init__(**kwargs)
+        self.scale, self.offset, self.bgr = list(scale), list(offset), bool(bgr)
+
+    def call(self, x):
+        if self.bgr:
+            x = ops.flip(x, axis=-1)
+        return x * ops.convert_to_tensor(self.scale, x.dtype) + ops.convert_to_tensor(self.offset, x.dtype)
+
+    def get_config(self):
+        return {**super().get_config(), 'scale': self.scale, 'offset': self.offset, 'bgr': self.bgr}
 
 
 def _activation(x, cfg):
@@ -69,7 +120,37 @@ def vgg16_bn(x, cfg):
     return layers.GlobalAveragePooling2D()(x)
 
 
-def known(name, x, res):
-    """keras.applications backbone without its ImageNet classifier, from scratch, with global average pooling."""
-    base = KNOWN[name](include_top=False, weights=None, input_shape=(res, res, 3), pooling='avg')
-    return base(x)
+def _call_backbone(base, x, bn_mode):
+    # bn_mode 'frozen': the backbone always runs in inference mode, so its BatchNorm layers keep the ImageNet statistics
+    # also while its weights are fine-tuned (Keras transfer-learning guide); 'train': they adapt to the new domain
+    return base(x, training=False) if bn_mode == 'frozen' else base(x)
+
+
+def known(name, x, res, weights=None, bn_mode='train'):
+    """keras.applications backbone without its ImageNet classifier, with global average pooling. weights=None: from
+    scratch (delivery 3, input already normalised by build_model); 'imagenet': pre-trained, raw [0, 255] input."""
+    if weights and PREPROCESS[name]:
+        scale, offset, bgr = affine_params(PREPROCESS[name])
+        x = ChannelAffine(scale, offset, bgr, name='imagenet_preprocess')(x)
+    base = KNOWN[name](include_top=False, weights=weights, input_shape=(res, res, 3), pooling='avg')
+    return _call_backbone(base, x, bn_mode)
+
+
+def hub(name, x, res, bn_mode='train'):
+    """keras-hub Vision Transformer with its pre-trained weights; the feature is the class token of the last layer."""
+    spec = HUB[name]
+    scale, offset, bgr = affine_params(spec['mode'])
+    x = ChannelAffine(scale, offset, bgr, name='hub_preprocess')(x)
+    cache = os.environ.get('KAGGLEHUB_CACHE', '/home/y404/SCRATCH/y404034/kagglehub')
+    path = os.path.join(cache, 'models', 'keras', spec['preset'].split('_')[0], 'keras', spec['preset'])
+    path = os.path.join(path, max(os.listdir(path), key=int))   # latest downloaded version
+    base = getattr(keras_hub.models, spec['cls']).from_preset(path, image_shape=(res, res, 3))
+    tokens = _call_backbone(base, x, bn_mode)
+    return ops.take(tokens, 0, axis=1)
+
+
+def backbone_of(model):
+    """The nested pre-trained (or known) backbone model inside a model built by experiment_utils.build_model."""
+    nested = [l for l in model.layers if isinstance(l, keras.Model)]
+    assert len(nested) == 1, [l.name for l in nested]
+    return nested[0]
