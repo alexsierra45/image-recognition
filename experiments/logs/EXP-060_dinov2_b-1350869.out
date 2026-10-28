@@ -1,0 +1,30 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n8.hpc.lan job=1350869 gres=3 commit=c04be46 start=2026-10-28T08:43:35+00:00
+cmd: python sweep.py d4_ft_dinov2_b
+name, memory.total [MiB], driver_version
+NVIDIA L40S, 46068 MiB, 545.23.08
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793177019.357729  634814 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793177023.916207  634814 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+==== d4_ft_dinov2_b ====
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793177034.274723  634848 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793177038.780790  634848 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'images': 'images'}
+Received: inputs=Tensor(shape=(None, 224, 224, 3))
+  warnings.warn(msg)
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/optimizers/base_optimizer.py:870: UserWarning: Gradients do not exist for variables ['dinov2_backbone_embeddings/mask_token'] when minimizing the loss. If using `model.compile()`, did you forget to provide a `loss` argument?
+  warnings.warn(
+Could not load symbol cuStreamGetGreenCtx. Error: /lib64/libcuda.so.1: undefined symbol: cuStreamGetGreenCtx
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'images': 'images'}
+Received: inputs=Tensor(shape=(128, 224, 224, 3))
+  warnings.warn(msg)
+EXP-060_dinov2_b             dinov2_b fine-tuning at 224 px, lr 3e-5, params=86787853  ep=12/22 train_acc=0.961 val_acc=0.841 mean_recall=0.867 min_rec=0.534 3720s
+end=2026-10-28T09:47:12+00:00 exit=0

@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 4 (2026-10-28):** sondas (EXP-052..054) y primer fine-tuning ejecutados. **EXP-055: ResNet50 con ImageNet 0,822 / 0,836** (+1,7 pp sobre desde cero, 1 semilla, en 23 épocas frente a 60); InceptionV3 0,819; VGG16 sin BN 0,741 (lr 1e-3 probablemente demasiado alta). LP-FT no mejora (EXP-056, −1,5 pp). EXP-057 (BN congelada) inválido por ISS-021: repetir. Después: VGG16 con lr 1e-4 y los backbones modernos / ViT con fine-tuning |
+| Próximo paso | **Entrega 4 (2026-10-28):** fine-tuning ejecutado en 13 backbones (EXP-055..060, 1 semilla). **Mejor modelo único: DINOv3-L web, 0,853 / 0,869 (EXP-060)**, por encima del ensemble de la entrega 3 (0,825). CNN: EfficientNetV2-S y ConvNeXt-T 0,832; ResNet50 0,822 (+1,7 pp sobre desde cero); VGG16 0,823 con lr 1e-4. BN adaptada > congelada (EXP-057); LP-FT no ayuda (EXP-056); satélite < web también con fine-tuning (−2,5 pp, IDEA-027). Siguiente: regularizar los ViT, que tocan techo en la época 7; ensemble de los mejores con TTA; el notebook y el `prediction.zip` de la entrega 4 |
 
 ## Índice de experimentos
 
@@ -90,10 +90,10 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-054 | 2026-10-28 | D4 | CLIP ViT-B/16: zero-shot y sonda lineal | — | zero-shot 0,164-0,216; sonda lineal 0,709 | — | `experiments/probes/EXP-054.json` | ejecutado (zero-shot ≈ clase mayoritaria) |
 | EXP-055 | 2026-10-28 | D4 | VGG16, ResNet50 e InceptionV3 con pesos de ImageNet y fine-tuning completo, misma receta y lr que desde cero | EXP-044 / EXP-045, semilla 1 | ResNet50 **0,822** / 0,836 (desde cero 0,805); InceptionV3 0,819 / 0,845 (0,813); VGG16 0,741 / 0,732 (VGG16-BN desde cero 0,807) | ResNet50 +1,7 pp en 23 épocas frente a 60 | `experiments.csv` | ejecutado |
 | EXP-056 | 2026-10-28 | D4 | LP-FT en ResNet50: primero la cabeza (backbone congelado), después todo con lr / 10 | EXP-055_resnet50 | solo cabeza 0,728; LP-FT 0,807 / 0,826 | −1,5 pp frente a fine-tuning directo | `experiments.csv` | ejecutado (no mejora) |
-| EXP-057 | 2026-10-28 | D4 | ResNet50 con fine-tuning y BatchNorm congelada (estadísticas de ImageNet) | EXP-055_resnet50 | primer run inválido (ISS-021: idéntico a la base); repetición pendiente | — | `experiments.csv` | inválido, por repetir |
-| EXP-058 | 2026-10-28 | D4 | VGG16 ImageNet con lr 1e-4 | EXP-055_vgg16 | pendiente | — | `experiments.csv` | enviado |
-| EXP-059 | 2026-10-28 | D4 | DenseNet121, EfficientNetV2-S y ConvNeXt-T con ImageNet, receta de EXP-055_resnet50 | EXP-055_resnet50 | pendiente | — | `experiments.csv` | enviado |
-| EXP-060 | 2026-10-28 | D4 | Fine-tuning de ViT-B/16, DINOv2-B y DINOv3-L web / satélite a 224 px, lr 3e-5 | EXP-055_resnet50 (referencia, no un solo factor) | pendiente | — | `experiments.csv` | enviado |
+| EXP-057 | 2026-10-28 | D4 | ResNet50 con fine-tuning y BatchNorm congelada (estadísticas de ImageNet) | EXP-055_resnet50 | 0,810 / 0,830 (repetición `_fix`; el primer run, inválido por ISS-021) | −1,3 pp: adaptar la BN es mejor | `experiments.csv` | ejecutado |
+| EXP-058 | 2026-10-28 | D4 | VGG16 ImageNet con lr 1e-4 | EXP-055_vgg16 | 0,823 / 0,842 | +8,2 pp | `experiments.csv` | ejecutado |
+| EXP-059 | 2026-10-28 | D4 | DenseNet121, EfficientNetV2-S y ConvNeXt-T con ImageNet, receta de EXP-055_resnet50 | EXP-055_resnet50 | EfficientNetV2-S 0,832 / 0,859; ConvNeXt-T 0,832 / 0,855; DenseNet121 0,827 / 0,834 | +0,5 a +1,0 pp | `experiments.csv` | ejecutado |
+| EXP-060 | 2026-10-28 | D4 | Fine-tuning de ViT-B/16, DINOv2-B y DINOv3-L web / satélite a 224 px, lr 3e-5 | EXP-055_resnet50 (referencia, no un solo factor) | **DINOv3-L web 0,853 / 0,869**; DINOv2-B 0,841 / 0,867; DINOv3-L satélite 0,828 / 0,840; ViT-B 0,823 / 0,851 | web +3,1 pp sobre ResNet50; satélite −2,5 pp frente al web | `experiments.csv` | ejecutado (mejor modelo único del proyecto) |
 
 ---
 
@@ -1182,28 +1182,47 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Fundamento:** [R66, R70].
 - **Coste:** 1 trabajo, ~30 min.
 - **Primer run inválido (trabajo 1350833, COMPLETED, 25 min):** `EXP-057_resnet50_bnfrozen` salió idéntico a EXP-055_resnet50 en todas las métricas y en el historial, época a época: `bn_mode='frozen'` no tenía efecto (ISS-021). La fila se queda en `experiments.csv`, pero no es un resultado.
-- **Repetición:** `EXP-057_resnet50_bnfrozen_fix`, con la corrección de ISS-021 (las BatchNorm con `trainable=False`, lo que también congela gamma y beta, como en [R70]). Enviada con autorización del usuario.
-- **Resultados:** pendiente.
+- **Repetición:** `EXP-057_resnet50_bnfrozen_fix`, con la corrección de ISS-021 (las BatchNorm con `trainable=False`, lo que también congela gamma y beta, como en [R70]). Trabajo 1350863 (COMPLETED, 26 min).
+- **Resultados (validación):** 0,810 / 0,830 / 0,484, mejor época 49 (base: 0,822 / 0,836 en la 23), train 0,972 en los dos.
+- **Conclusión:** congelar la BN cuesta −1,3 pp y converge la mitad de rápido. Se confirma lo esperado: con un dominio tan distinto de ImageNet (EXP-052), recalcular las estadísticas sobre xView es lo que corrige el cambio de dominio [R66]. El consejo de [R70] aplica a batches pequeños o a dominios próximos. Una semilla: la diferencia es moderada, pero va en la dirección predicha. Receta: BN adaptada.
 
 ### EXP-058: VGG16 preentrenada con lr 1e-4
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-055_vgg16 (0,741, train 0,879) · **Estado:** enviado (`sweep.py d4_vgg_lr`)
 - **Hipótesis:** sin BN, la lr de 1e-3 (la única con la que VGG16 entrenaba desde cero, EXP-038) destruye los pesos preentrenados en las primeras épocas (época 1: 0,335 frente a 0,61-0,66 en ResNet50 e InceptionV3). Una lr 10 veces menor debería conservarlos [R70].
 - **Cambio:** lr 1e-4; todo lo demás como EXP-055_vgg16.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajo 1350864 (COMPLETED, 19 min).
+- **Resultados (validación):** **0,823 / 0,842 / 0,511**, mejor época 41, train 0,984 (con lr 1e-3: 0,741, train 0,879).
+- **Conclusión:** se confirma: +8,2 pp solo con la lr. VGG16 preentrenada empata con ResNet50 (0,822) y supera a VGG16-BN desde cero (0,807). Sin BN, el preentreno es lo que permite entrenar VGG16, siempre que la lr no lo destruya.
 
 ### EXP-059: Otras CNN de ImageNet con la receta de ResNet50
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-055_resnet50 (0,822) · **Estado:** enviado (`sweep.py d4_ft_<arch>`)
 - **Hipótesis:** según EXP-052, DenseNet121 (0,693) y ConvNeXt-T (0,705) dan mejores features congeladas que ResNet50 (0,676). Si la sonda predice el fine-tuning [R59], deberían quedar por encima de 0,822.
 - **Cambio:** la arquitectura (DenseNet121 [Huang 2017], EfficientNetV2-S [Tan & Le 2021], ConvNeXt-T [Liu 2022]); misma receta (112 px, lr 3e-4, Adam, rotaciones + desplazamientos de 7 px).
 - **Riesgo:** ConvNeXt se suele ajustar con AdamW y lr más bajas; con la receta de ResNet50 puede quedar infravalorado.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1350865-1350867 (COMPLETED; 44, 73 y 60 min).
+- **Resultados (validación; accuracy / mean recall / min recall, mejor época):** EfficientNetV2-S **0,832** / 0,859 / 0,552 (66); ConvNeXt-T **0,832** / 0,855 / 0,552 (26); DenseNet121 0,827 / 0,834 / 0,548 (33). Train ≥ 0,995 en los tres.
+- **Conclusión:** las tres superan a ResNet50 (+0,5 a +1,0 pp de accuracy, hasta +2,3 pp de mean recall), en el orden aproximado de sus sondas. Las diferencias entre ellas están dentro del ruido de una semilla. ConvNeXt-T rinde bien aun con la receta de ResNet50.
 
 ### EXP-060: Fine-tuning de los Vision Transformers (IDEA-027, IDEA-028)
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** referencia EXP-055_resnet50; no es un experimento de un solo factor frente a ella (cambian la arquitectura, la resolución y la lr), y se dice así. Entre los cuatro ViT, sí: ViT-B frente a DINOv2-B (mismo tamaño, cambia el preentreno) y **DINOv3-L web frente a satélite (solo cambian los datos del preentreno)**. · **Estado:** enviado (`sweep.py d4_ft_<arch>`)
 - **Hipótesis:** con fine-tuning, los ViT preentrenados con muchos datos superan a las CNN [R61, R64], como ya pasaba congelados en EXP-052. En la pareja DINOv3, la sonda dio −6,4 pp para el de satélite; con fine-tuning, la diferencia del preentreno debería reducirse.
 - **Cambio:** 224 px (la resolución de sus embeddings de posición y del preentreno), lr 3e-5 (10 veces menos que las CNN: heurística habitual para ajustar transformers grandes, sin un barrido), ≤ 60 épocas con paciencia 10 / 4 (el coste por época es de 3 a 10 veces el de una CNN a 112 px), batch 64 (DINOv3-L: 32, por memoria). El resto, igual que EXP-055.
 - **Coste:** ViT-B y DINOv2-B ~1-2 h; DINOv3-L ~3-5 h cada uno (estimación a partir de `tl_smoke` y EXP-052).
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1350868-1350871, COMPLETED: ViT-B 35 min, DINOv2-B 64 min, DINOv3-L web 1 h 50 min, DINOv3-L satélite 3 h 39 min. En los logs solo hay avisos inofensivos: la estructura de la entrada del backbone de keras-hub y el `mask_token` sin gradiente, que solo se usa en el preentreno.
+- **Resultados (validación; accuracy / mean recall / min recall; mejor época / épocas; s por época):**
+
+  | | resultado | épocas | s/época |
+  |---|---|---|---|
+  | **DINOv3-L web** | **0,853 / 0,869 / 0,548** | 7 / 17 | 376 |
+  | DINOv2-B | 0,841 / 0,867 / 0,534 | 12 / 22 | 168 |
+  | DINOv3-L satélite | 0,828 / 0,840 / 0,579 | 28 / 38 | 338 |
+  | ViT-B/16 | 0,823 / 0,851 / 0,389 | 7 / 17 | 118 |
+
+- **Conclusión:**
+  - **DINOv3-L web es el mejor modelo único del proyecto:** 0,853, +3,1 pp sobre ResNet50 y por encima del ensemble de 12 modelos con TTA de la entrega 3 (EXP-048, 0,825). Va con una semilla y sin TTA, y cambian a la vez la arquitectura, la resolución (224 px) y la lr, así que no es una comparación de un factor.
+  - **El orden de las sondas de EXP-052 se mantiene:** los ViT preentrenados con muchos datos van primero. DINOv2-B (86 M parámetros) supera a ViT-B (el mismo tamaño, preentreno supervisado en ImageNet-21k) por +1,8 pp: el preentreno autosupervisado sobre datos curados transfiere mejor [R75].
+  - **IDEA-027, web frente a satélite con fine-tuning: el web gana por 2,5 pp** (sonda: 6,4 pp). El fine-tuning reduce la diferencia, pero no la invierte. El de satélite converge más despacio (0,756 en la época 1, frente a 0,805) y su min recall es el más alto (0,579), pero su accuracy no llega. Para estos recortes centrados en objetos, la diversidad del preentreno web pesa más que la coincidencia de dominio. Esto contradice la intuición; es el resultado más interesante para el informe. Recordatorio del riesgo de solapamiento (IDEA-027): aquí el que podría verse favorecido sería el de satélite, y aun así pierde.
+  - **Los ViT tocan techo pronto** (época 7 en DINOv3-L web y ViT-B) y después solo memorizan (train 0,96 → 1,00). Hay margen con más regularización (stochastic depth, una lr menor, decaimiento de la lr por capa); no se ha probado.
 
 ## Registro de cambios (CHG)
 
@@ -1875,7 +1894,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 
 ---
 
-### IDEA-023: La comparación que pide el curso: VGG16, ResNet50 e InceptionV3 preentrenadas frente a desde cero · prioridad alta (en prueba → EXP-055, EXP-056, EXP-057)
+### IDEA-023: La comparación que pide el curso: VGG16, ResNet50 e InceptionV3 preentrenadas frente a desde cero · probada → EXP-055..EXP-058 (las tres superan a desde cero: +0,6 a +1,7 pp, y VGG16 con lr 1e-4)
 - **Qué:** las tres arquitecturas de la entrega 3 con pesos de ImageNet, con la receta de fine-tuning que salga de EXP-052 y de una prueba de LP-FT [R60] en ResNet50: primero solo la cabeza y después todo con una lr menor, y BN congelada o adaptada [R66, R70]. Se comparan con sus runs desde cero (EXP-044/045, 3 semillas cada uno), con una semilla por variante (DEC-022).
 - **Por qué:** es el núcleo del enunciado de la entrega 4. La transferibilidad baja con la distancia entre dominios [R12], y de ImageNet a imágenes aéreas hay mucha.
 - **Coste/riesgo:** ~45 min por run a 224 px (estimación: hay que confirmarla con `tl_smoke`). **Éxito:** se informa la ganancia por arquitectura; no hay umbral.
@@ -1889,7 +1908,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 ### IDEA-026: CLIP zero-shot como extremo del espectro de transferencia · en prueba → EXP-054
 - **Qué / por qué:** ver EXP-054 [R62].
 
-### IDEA-027: Dominio del preentreno: web frente a satélite con la misma arquitectura · sonda probada → EXP-052 (el de satélite, −6,4 pp); fine-tuning pendiente, prioridad media
+### IDEA-027: Dominio del preentreno: web frente a satélite con la misma arquitectura · probada → EXP-052 (sonda, satélite −6,4 pp) y EXP-060 (fine-tuning, satélite −2,5 pp)
 - **Confirmado por el usuario (2026-10-28):** se pueden usar preentrenos de otras bases de datos, no solo ImageNet.
 - **Qué:** DINOv3 ViT-L/16 preentrenado en 1 689 M imágenes web (LVD) frente al mismo modelo preentrenado en 493 M imágenes de satélite (SAT-493M) [R75]. Los dos están en keras-hub. La arquitectura, el método (DINOv3) y el tamaño son idénticos: solo cambian los datos del preentreno. Es el único factor, así que la diferencia mide el dominio. Primero con sonda lineal (EXP-052) y, si la diferencia es clara, con fine-tuning.
 - **Alternativas descartadas por ahora:** SatMAE/fMoW [R65, R71] y Satlas (Swin-v2 sobre NAIP) solo existen en PyTorch y no tienen una pareja de ImageNet con la misma arquitectura. RemoteCLIP (preentreno sobre DOTA, DIOR y otros 8 conjuntos de detección; xView no está entre ellos) tampoco está en keras-hub.
