@@ -982,6 +982,44 @@ def d4_bnfrozen():
                  merge_cfg(D3A_FINAL112, arch='resnet50', bn_mode='frozen', optimizer={'lr': KNOWN_LR['resnet50']}, **D4_PRE))
 
 
+# EXP-055 (seed 1): ImageNet + full fine-tuning, ResNet50 0.822 (from scratch 0.805), InceptionV3 0.819 (0.813), plain
+# VGG16 0.741 (underfits at lr 1e-3). EXP-056: LP-FT 0.807, below direct fine-tuning. Recipe: direct fine-tuning.
+
+
+def d4_vgg_lr():
+    # EXP-058: EXP-055_vgg16 with lr 1e-4 (the only change): lr 1e-3 seems to wreck the pre-trained weights of a VGG without BN
+    run_isolated('EXP-058_vgg16_lr0.0001', 'EXP-058', 'd4', 'EXP-055_vgg16 with lr 1e-4',
+                 merge_cfg(D3A_FINAL112, arch='vgg16', optimizer={'lr': 1e-4}, **D4_PRE))
+
+
+MODERN = ('densenet121', 'efficientnet_v2_s', 'convnext_tiny')
+
+
+def _d4_modern(arch):
+    # EXP-059: other ImageNet CNNs with the ResNet50 recipe of EXP-055 (lr 3e-4): only the architecture changes
+    run_isolated('EXP-059_%s' % arch, 'EXP-059', 'd4', '%s ImageNet, full fine-tuning, recipe of EXP-055_resnet50' % arch,
+                 merge_cfg(D3A_FINAL112, arch=arch, optimizer={'lr': KNOWN_LR['resnet50']}, **D4_PRE))
+
+
+for _a in MODERN:
+    globals()['d4_ft_%s' % _a] = lambda a=_a: _d4_modern(a)
+
+# EXP-060: the Vision Transformers of EXP-052, fine-tuned at 224 px (the resolution of their position embeddings / pre-training)
+# with lr 3e-5 (10x below the CNNs: heuristic, large pre-trained transformers are fine-tuned at small lrs) and a shorter
+# budget (<= 60 epochs, patience 10 / 4) because one epoch costs 3-10x a CNN at 112 px. ViT-L (DINOv3) with batch 32 (memory).
+D4_VIT = merge_cfg(D3A_FINAL112, res=224, epochs=60, es_patience=10, rlr_patience=4, optimizer={'lr': 3e-5}, **D4_PRE)
+
+
+def _d4_vit(arch):
+    bs = 32 if arch.startswith('dinov3') else 64
+    run_isolated('EXP-060_%s' % arch, 'EXP-060', 'd4', '%s fine-tuning at 224 px, lr 3e-5, batch %d' % (arch, bs),
+                 merge_cfg(D4_VIT, arch=arch, batch_size=bs))
+
+
+for _a in ('vit_b16', 'dinov2_b', 'dinov3_l_web', 'dinov3_l_sat'):
+    globals()['d4_ft_%s' % _a] = lambda a=_a: _d4_vit(a)
+
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.

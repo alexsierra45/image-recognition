@@ -91,6 +91,9 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-055 | 2026-10-28 | D4 | VGG16, ResNet50 e InceptionV3 con pesos de ImageNet y fine-tuning completo, misma receta y lr que desde cero | EXP-044 / EXP-045, semilla 1 | ResNet50 **0,822** / 0,836 (desde cero 0,805); InceptionV3 0,819 / 0,845 (0,813); VGG16 0,741 / 0,732 (VGG16-BN desde cero 0,807) | ResNet50 +1,7 pp en 23 épocas frente a 60 | `experiments.csv` | ejecutado |
 | EXP-056 | 2026-10-28 | D4 | LP-FT en ResNet50: primero la cabeza (backbone congelado), después todo con lr / 10 | EXP-055_resnet50 | solo cabeza 0,728; LP-FT 0,807 / 0,826 | −1,5 pp frente a fine-tuning directo | `experiments.csv` | ejecutado (no mejora) |
 | EXP-057 | 2026-10-28 | D4 | ResNet50 con fine-tuning y BatchNorm congelada (estadísticas de ImageNet) | EXP-055_resnet50 | primer run inválido (ISS-021: idéntico a la base); repetición pendiente | — | `experiments.csv` | inválido, por repetir |
+| EXP-058 | 2026-10-28 | D4 | VGG16 ImageNet con lr 1e-4 | EXP-055_vgg16 | pendiente | — | `experiments.csv` | enviado |
+| EXP-059 | 2026-10-28 | D4 | DenseNet121, EfficientNetV2-S y ConvNeXt-T con ImageNet, receta de EXP-055_resnet50 | EXP-055_resnet50 | pendiente | — | `experiments.csv` | enviado |
+| EXP-060 | 2026-10-28 | D4 | Fine-tuning de ViT-B/16, DINOv2-B y DINOv3-L web / satélite a 224 px, lr 3e-5 | EXP-055_resnet50 (referencia, no un solo factor) | pendiente | — | `experiments.csv` | enviado |
 
 ---
 
@@ -1179,7 +1182,27 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Fundamento:** [R66, R70].
 - **Coste:** 1 trabajo, ~30 min.
 - **Primer run inválido (trabajo 1350833, COMPLETED, 25 min):** `EXP-057_resnet50_bnfrozen` salió idéntico a EXP-055_resnet50 en todas las métricas y en el historial, época a época: `bn_mode='frozen'` no tenía efecto (ISS-021). La fila se queda en `experiments.csv`, pero no es un resultado.
-- **Repetición:** `EXP-057_resnet50_bnfrozen_fix`, con la corrección de ISS-021 (las BatchNorm con `trainable=False`, lo que también congela gamma y beta, como en [R70]). Pendiente de autorización.
+- **Repetición:** `EXP-057_resnet50_bnfrozen_fix`, con la corrección de ISS-021 (las BatchNorm con `trainable=False`, lo que también congela gamma y beta, como en [R70]). Enviada con autorización del usuario.
+- **Resultados:** pendiente.
+
+### EXP-058: VGG16 preentrenada con lr 1e-4
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-055_vgg16 (0,741, train 0,879) · **Estado:** enviado (`sweep.py d4_vgg_lr`)
+- **Hipótesis:** sin BN, la lr de 1e-3 (la única con la que VGG16 entrenaba desde cero, EXP-038) destruye los pesos preentrenados en las primeras épocas (época 1: 0,335 frente a 0,61-0,66 en ResNet50 e InceptionV3). Una lr 10 veces menor debería conservarlos [R70].
+- **Cambio:** lr 1e-4; todo lo demás como EXP-055_vgg16.
+- **Resultados:** pendiente.
+
+### EXP-059: Otras CNN de ImageNet con la receta de ResNet50
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-055_resnet50 (0,822) · **Estado:** enviado (`sweep.py d4_ft_<arch>`)
+- **Hipótesis:** según EXP-052, DenseNet121 (0,693) y ConvNeXt-T (0,705) dan mejores features congeladas que ResNet50 (0,676). Si la sonda predice el fine-tuning [R59], deberían quedar por encima de 0,822.
+- **Cambio:** la arquitectura (DenseNet121 [Huang 2017], EfficientNetV2-S [Tan & Le 2021], ConvNeXt-T [Liu 2022]); misma receta (112 px, lr 3e-4, Adam, rotaciones + desplazamientos de 7 px).
+- **Riesgo:** ConvNeXt se suele ajustar con AdamW y lr más bajas; con la receta de ResNet50 puede quedar infravalorado.
+- **Resultados:** pendiente.
+
+### EXP-060: Fine-tuning de los Vision Transformers (IDEA-027, IDEA-028)
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** referencia EXP-055_resnet50; no es un experimento de un solo factor frente a ella (cambian la arquitectura, la resolución y la lr), y se dice así. Entre los cuatro ViT, sí: ViT-B frente a DINOv2-B (mismo tamaño, cambia el preentreno) y **DINOv3-L web frente a satélite (solo cambian los datos del preentreno)**. · **Estado:** enviado (`sweep.py d4_ft_<arch>`)
+- **Hipótesis:** con fine-tuning, los ViT preentrenados con muchos datos superan a las CNN [R61, R64], como ya pasaba congelados en EXP-052. En la pareja DINOv3, la sonda dio −6,4 pp para el de satélite; con fine-tuning, la diferencia del preentreno debería reducirse.
+- **Cambio:** 224 px (la resolución de sus embeddings de posición y del preentreno), lr 3e-5 (10 veces menos que las CNN: heurística habitual para ajustar transformers grandes, sin un barrido), ≤ 60 épocas con paciencia 10 / 4 (el coste por época es de 3 a 10 veces el de una CNN a 112 px), batch 64 (DINOv3-L: 32, por memoria). El resto, igual que EXP-055.
+- **Coste:** ViT-B y DINOv2-B ~1-2 h; DINOv3-L ~3-5 h cada uno (estimación a partir de `tl_smoke` y EXP-052).
 - **Resultados:** pendiente.
 
 ## Registro de cambios (CHG)
