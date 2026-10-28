@@ -96,7 +96,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-060 | 2026-10-28 | D4 | Fine-tuning de ViT-B/16, DINOv2-B y DINOv3-L web / satélite a 224 px, lr 3e-5 | EXP-055_resnet50 (referencia, no un solo factor) | **DINOv3-L web 0,853 / 0,869**; DINOv2-B 0,841 / 0,867; DINOv3-L satélite 0,828 / 0,840; ViT-B 0,823 / 0,851 | web +3,1 pp sobre ResNet50; satélite −2,5 pp frente al web | `experiments.csv` | ejecutado (mejor modelo único del proyecto) |
 | EXP-061 | 2026-10-28 | D4 | DINOv3-L web con lr 1e-5 | EXP-060_dinov3_l_web | pendiente | — | `experiments.csv` | enviado |
 | EXP-062 | 2026-10-28 | D4 | DINOv3-L web con stochastic depth 0,2 | EXP-060_dinov3_l_web | pendiente | — | `experiments.csv` | enviado |
-| EXP-063 | 2026-10-28 | D4 | Ensembles de los modelos con fine-tuning + TTA rot90_shift4 (solo validación) | EXP-060_dinov3_l_web | pendiente | — | `experiments/ensembles/EXP-063_*.json` | enviado |
+| EXP-063 | 2026-10-28 | D4 | Ensembles de los modelos con fine-tuning + TTA rot90_shift4 (solo validación) | EXP-060_dinov3_l_web | DINOv3 web + TTA 0,852 / 0,865; **DINOv3 web + DINOv2-B 0,859 / 0,881**; 10 modelos 0,857 / 0,877 | TTA −0,1 pp; ensemble de 2 +0,6 pp | `experiments/ensembles/EXP-063_*.json` | ejecutado |
 
 ---
 
@@ -1250,7 +1250,16 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Cambio:** sin entrenamiento. Tres ensembles fijados antes de ejecutar: (1) DINOv3-L web solo con TTA; (2) DINOv3-L web + DINOv2-B; (3) los 10 modelos con fine-tuning de EXP-055..060 (los que pasan de 0,82: los 4 ViT, las 3 CNN modernas, ResNet50, InceptionV3 y VGG16 con lr 1e-4). TTA `rot90_shift4` en todos, solo validación.
 - **Aviso:** elegir los miembros por su accuracy de validación y medir el ensemble en la misma validación lo sesga un poco al alza; se dice así en el informe. El test no se usa (DEC-020).
 - **Coste:** ~1 h de GPU (13 predicciones de 1 875 imágenes × 20 vistas).
-- **Resultados:** pendiente.
+- **Ejecución:** trabajo 1351298 (COMPLETED, 29 min, A100 r2n4). Comprobación: cada miembro recalculado solo, sin TTA, coincide con su fila de `experiments.csv` (InceptionV3: 0,8197 frente a 0,8192, una imagen de diferencia por el no determinismo de la inferencia).
+- **Resultados (validación; accuracy / mean recall / min recall):**
+  - DINOv3-L web + TTA: 0,852 / 0,865 / 0,543 (sin TTA: 0,853 / 0,869 / 0,548).
+  - **DINOv3-L web + DINOv2-B, con TTA: 0,859 / 0,881 / 0,570.**
+  - Los 10 modelos con TTA: 0,857 / 0,877 / 0,561.
+- **Conclusión:**
+  - **La TTA no ayuda a DINOv3** (−0,1 pp, una imagen y media): el modelo ya es casi invariante a rotaciones y desplazamientos pequeños. En la CNN de la entrega 3 aportaba +0,9 pp (EXP-046).
+  - **El ensemble de los 2 ViT da +0,6 pp de accuracy y +1,2 pp de mean recall:** es el mejor resultado del proyecto, +3,4 pp sobre el ensemble de 12 modelos de la entrega 3 (EXP-048, 0,825 / 0,835). Con una semilla, +0,6 pp está en el límite del ruido; la mejora del mean recall es más clara.
+  - **Añadir CNN no suma** (10 modelos: 0,857): los miembros más débiles diluyen a los dos mejores con un promedio simple.
+  - Recordatorio: los miembros se eligieron con esta validación, así que estas cifras tienen un sesgo leve al alza.
 
 ## Registro de cambios (CHG)
 
