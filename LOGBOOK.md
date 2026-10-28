@@ -88,6 +88,9 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-052 | 2026-10-28 | D4 | Sondas lineales sobre features congeladas: por profundidad (ResNet50, VGG16; ImageNet frente a pesos aleatorios) y features finales de 10 backbones | — (sin entrenamiento de red) | mejor tap ResNet50 etapa 4: 0,729 / 0,744; mejor final DINOv3-L web 0,731 / 0,752; DINOv3-L satélite 0,667 | — | `experiments/probes/EXP-052.json` | ejecutado |
 | EXP-053 | 2026-10-28 | D4 | Huella del reescalado: espectro radial de cada recorte como pista del tamaño real | — | 0,351 (8 cifras por imagen; mayoritaria 0,191) | — | `experiments/probes/EXP-053.json` | ejecutado (hay señal, pero no ordena los vehículos por tamaño) |
 | EXP-054 | 2026-10-28 | D4 | CLIP ViT-B/16: zero-shot y sonda lineal | — | zero-shot 0,164-0,216; sonda lineal 0,709 | — | `experiments/probes/EXP-054.json` | ejecutado (zero-shot ≈ clase mayoritaria) |
+| EXP-055 | 2026-10-28 | D4 | VGG16, ResNet50 e InceptionV3 con pesos de ImageNet y fine-tuning completo, misma receta y lr que desde cero | EXP-044 / EXP-045, semilla 1 | pendiente | — | `experiments.csv` | preparado |
+| EXP-056 | 2026-10-28 | D4 | LP-FT en ResNet50: primero la cabeza (backbone congelado), después todo con lr / 10 | EXP-055_resnet50 | pendiente | — | `experiments.csv` | preparado |
+| EXP-057 | 2026-10-28 | D4 | ResNet50 con fine-tuning y BatchNorm congelada (estadísticas de ImageNet) | EXP-055_resnet50 | pendiente | — | `experiments.csv` | preparado |
 
 ---
 
@@ -1134,6 +1137,31 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **Sonda lineal sobre los mismos embeddings:** 0,709 (Helipad 1,00, Cargo plane 0,95, Small car 0,86, Building 0,86; Truck 0,35, Bus 0,52, Dump truck 0,52).
 - **Conclusión:** la hipótesis se confirma en lo cualitativo: sin etiquetas, CLIP solo reconoce bien las formas inconfundibles (aviones, helipuertos). Pero el conjunto queda en el nivel del azar ponderado: el texto «de foto» no se alinea con estos recortes. Con las etiquetas, sus features congeladas llegan a 0,709. Es mucho, pero menos que cualquier modelo desde cero de la entrega 3 (0,800-0,808): las features genéricas sin adaptar no bastan. Los vehículos siguen siendo lo difícil.
 
+### EXP-055: Las arquitecturas de la entrega 3, con ImageNet en vez de desde cero (IDEA-023)
+- **Fecha:** 2026-10-28 · **Etapa:** transfer learning (entrega 4) · **Base:** el run de la semilla 1 de EXP-044 (ResNet50 0,805, InceptionV3 0,813, VGG16 colapsado a la clase mayoritaria) y EXP-045 (VGG16-BN 0,807) · **Estado:** preparado (`sweep.py d4_ft_<arch>`, un trabajo por arquitectura)
+- **Hipótesis:** según EXP-052, ImageNet da mejores features que los pesos aleatorios desde la etapa 2, pero congeladas no bastan. Como inicialización con fine-tuning de toda la red deberían converger antes y algo más arriba que desde cero [R12, R59].
+- **Cambio:** un solo factor, la inicialización: `weights='imagenet'`, con la normalización de cada checkpoint (`norm='raw'` + `ChannelAffine`, ISS-020; forma parte del mismo factor, porque los pesos solo tienen sentido con su normalización). Misma receta que EXP-044 (`D3A_FINAL112`: 112 px, rotaciones + desplazamientos de 7 px, batch 64, Adam con la lr de EXP-038, monitor `val_accuracy`), toda la red entrenable y BN adaptándose (`bn_mode='train'`). Semilla 1 (DEC-022).
+- **Fundamento:** [R12] (transferibilidad e inicialización), [R59] (el fine-tuning transfiere mejor que la sonda lineal). Riesgo: una lr pensada para entrenar desde cero puede ser demasiado alta para ajustar pesos preentrenados (sobre todo la de VGG16, 1e-3, sin BN); EXP-056 prueba una lr 10 veces menor. Además, 112 px es la mitad de la resolución del preentreno: los objetos se ven a otra escala que en ImageNet.
+- **Coste:** 3 trabajos, ~30 min cada uno en la GPU que toque.
+- **Éxito:** ≥ +1 pp de val accuracy sobre su run desde cero, o la misma accuracy en claramente menos épocas.
+- **Resultados:** pendiente.
+
+### EXP-056: LP-FT en ResNet50: primero la cabeza, después toda la red
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-055_resnet50 · **Estado:** preparado (`sweep.py d4_lpft`)
+- **Hipótesis:** con la cabeza aleatoria, los primeros pasos del fine-tuning mandan gradientes grandes que deforman las features preentrenadas. Entrenar antes la cabeza sobre el backbone congelado y después toda la red con una lr pequeña conserva mejor lo aprendido [R60].
+- **Cambio:** dos etapas. (1) `EXP-056_resnet50_lp`: backbone congelado, solo la Dense(13), lr 1e-3, ≤ 30 épocas (paciencia 10 / 4). (2) `EXP-056_resnet50_lpft`: toda la red desde ese modelo (`init_from`), lr 3e-5 (la de EXP-055 entre 10). Son dos factores juntos (el orden y la lr): es la receta de [R60] completa, y así se dice.
+- **Fundamento:** [R60]; la lr pequeña al descongelar es la recomendación de [R70]. La etapa 1 sirve además de comprobación: debe quedar cerca de la sonda de EXP-052 (ResNet50 final, 0,676, a 224 px y sin augmentation).
+- **Coste:** 1 trabajo, ~45 min.
+- **Resultados:** pendiente.
+
+### EXP-057: Fine-tuning de ResNet50 con BatchNorm congelada
+- **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-055_resnet50 · **Estado:** preparado (`sweep.py d4_bnfrozen`)
+- **Hipótesis:** el factor es si la BN usa las estadísticas de ImageNet o se adapta a las de xView. Hay dos posturas: [R70] recomienda mantenerla en modo inferencia al descongelar, para no destruir lo aprendido con batches pequeños; AdaBN [R66] dice que adaptar las estadísticas al dominio nuevo es justo lo que corrige el cambio de dominio. Con batch 64 y un dominio tan distinto (EXP-052), espero que adaptar gane.
+- **Cambio:** `bn_mode='frozen'` (la base se llama con `training=False`); todo lo demás igual que EXP-055_resnet50.
+- **Fundamento:** [R66, R70].
+- **Coste:** 1 trabajo, ~30 min.
+- **Resultados:** pendiente.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1797,7 +1825,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 
 ---
 
-### IDEA-023: La comparación que pide el curso: VGG16, ResNet50 e InceptionV3 preentrenadas frente a desde cero · prioridad alta
+### IDEA-023: La comparación que pide el curso: VGG16, ResNet50 e InceptionV3 preentrenadas frente a desde cero · prioridad alta (en prueba → EXP-055, EXP-056, EXP-057)
 - **Qué:** las tres arquitecturas de la entrega 3 con pesos de ImageNet, con la receta de fine-tuning que salga de EXP-052 y de una prueba de LP-FT [R60] en ResNet50: primero solo la cabeza y después todo con una lr menor, y BN congelada o adaptada [R66, R70]. Se comparan con sus runs desde cero (EXP-044/045, 3 semillas cada uno), con una semilla por variante (DEC-022).
 - **Por qué:** es el núcleo del enunciado de la entrega 4. La transferibilidad baja con la distancia entre dominios [R12], y de ImageNet a imágenes aéreas hay mucha.
 - **Coste/riesgo:** ~45 min por run a 224 px (estimación: hay que confirmarla con `tl_smoke`). **Éxito:** se informa la ganancia por arquitectura; no hay umbral.

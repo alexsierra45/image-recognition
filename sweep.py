@@ -947,6 +947,39 @@ def submit_full():
     print('submission ->', os.path.join(d, 'prediction.zip'), flush=True)
 
 
+# ---------------------------------------------------------------- delivery 4: transfer learning (IDEA-023, DEC-022)
+# EXP-052: the ImageNet features help from stage 2 on, the last stage transfers worse than the fourth, and frozen features
+# stay ~7 pp below training from scratch: the whole network is fine-tuned. One seed (seed 1), compared with the seed-1 run
+# from scratch (EXP-044 / EXP-045). Pre-trained backbones take raw pixels and their own normalisation (norm 'raw', ISS-020).
+D4_PRE = dict(weights='imagenet', norm='raw', seed=1)
+
+
+def _d4_ft(arch):
+    # EXP-055: the seed-1 run of EXP-044 with ImageNet weights; same recipe and lr (only the initialisation changes)
+    run_isolated('EXP-055_%s' % arch, 'EXP-055', 'd4', '%s ImageNet, full fine-tuning, lr %g, recipe of EXP-044' % (arch, KNOWN_LR[arch]),
+                 merge_cfg(D3A_FINAL112, arch=arch, optimizer={'lr': KNOWN_LR[arch]}, **D4_PRE))
+
+
+for _a in KNOWN:   # one SLURM job per architecture: sbatch ... slurm/run.sbatch sweep.py d4_ft_resnet50
+    globals()['d4_ft_%s' % _a] = lambda a=_a: _d4_ft(a)
+
+
+def d4_lpft():
+    # EXP-056 (Kumar et al. 2022): ResNet50, first the head alone on the frozen backbone (<= 30 epochs), then the whole network
+    # from that head with lr / 10, so the random head does not distort the pre-trained features at the start.
+    base = merge_cfg(D3A_FINAL112, arch='resnet50', **D4_PRE)
+    run_isolated('EXP-056_resnet50_lp', 'EXP-056', 'd4', 'resnet50 ImageNet, head only (frozen backbone), lr 1e-3',
+                 merge_cfg(base, freeze=True, epochs=30, es_patience=10, rlr_patience=4, optimizer={'lr': 1e-3}))
+    run_isolated('EXP-056_resnet50_lpft', 'EXP-056', 'd4', 'resnet50 fine-tuning from EXP-056_resnet50_lp, lr 3e-5',
+                 merge_cfg(base, init_from='EXP-056_resnet50_lp', optimizer={'lr': KNOWN_LR['resnet50'] / 10}))
+
+
+def d4_bnfrozen():
+    # EXP-057: EXP-055_resnet50 with the BatchNorm layers kept in inference mode (ImageNet statistics) while fine-tuning
+    run_isolated('EXP-057_resnet50_bnfrozen', 'EXP-057', 'd4', 'EXP-055_resnet50 with bn_mode frozen',
+                 merge_cfg(D3A_FINAL112, arch='resnet50', bn_mode='frozen', optimizer={'lr': KNOWN_LR['resnet50']}, **D4_PRE))
+
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.
