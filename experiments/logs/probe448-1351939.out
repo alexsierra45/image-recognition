@@ -1,0 +1,13 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n3.hpc.lan job=1351939 gres=3 commit=ce55920 start=2026-10-29T02:39:55+00:00
+cmd: python tools/probe_448.py
+name, memory.total [MiB], driver_version
+NVIDIA A100-PCIE-40GB, 40960 MiB, 545.23.08
+{"res": 224, "batch": 32, "failed": ["AssertionError: layer-wise lr decay: no encoder blocks found in the variable paths"]}
+{"res": 448, "batch": 32, "failed": ["AssertionError: layer-wise lr decay: no encoder blocks found in the variable paths"]}
+{"res": 448, "batch": 16, "failed": ["tensorflow.python.framework.errors_impl.ResourceExhaustedError: Graph execution error:", "OOM when allocating tensor with shape[16,16,789,789] and type float on /job:localhost/replica:0/task:0/device:GPU:0 by allocator GPU_0_bfc", "Hint: If you want to see a list of allocated tensors when OOM happens, add report_tensor_allocations_upon_oom to RunOptions for current allocation info. This isn't available when running in Eager mode."]}
+{"res": 448, "batch": 8, "failed": ["tensorflow.python.framework.errors_impl.ResourceExhaustedError: Graph execution error:", "OOM when allocating tensor with shape[8,16,789,789] and type float on /job:localhost/replica:0/task:0/device:GPU:0 by allocator GPU_0_bfc", "Hint: If you want to see a list of allocated tensors when OOM happens, add report_tensor_allocations_upon_oom to RunOptions for current allocation info. This isn't available when running in Eager mode."]}
+end=2026-10-29T02:47:11+00:00 exit=0

@@ -1,0 +1,12 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n2.hpc.lan job=1351945 gres=1 commit=a0f983b start=2026-10-29T02:47:43+00:00
+cmd: python tools/probe_448.py
+name, memory.total [MiB], driver_version
+NVIDIA A100-PCIE-40GB, 40960 MiB, 545.23.08
+{"res": 224, "batch": 32, "grad_accum": 1, "backbone_output": [null, 201, 1024], "peak_gib": 30.47, "s_per_micro_step": 0.6301, "s_per_epoch_train_15k": 295.3, "s_predict_128": 4.094}
+{"res": 448, "batch": 4, "grad_accum": 8, "backbone_output": [null, 789, 1024], "peak_gib": 27.34, "s_per_micro_step": 0.3425, "s_per_epoch_train_15k": 1284.0, "s_predict_128_bs32": 6.757}
+{"res": 448, "batch": 2, "grad_accum": 16, "backbone_output": [null, 789, 1024], "peak_gib": 19.52, "s_per_micro_step": 0.2103, "s_per_epoch_train_15k": 1577.0, "s_predict_128_bs32": 6.719}
+end=2026-10-29T02:55:18+00:00 exit=0

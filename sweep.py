@@ -1164,6 +1164,17 @@ for _k in FOLD_IDS:
     globals()['cv68_f%d' % _k] = lambda k=_k: cv68([k])
 
 
+def cv70(folds=FOLD_IDS):
+    # EXP-070 (plan, phase 5): DINOv2-B with the EXP-067 recipe, layer-wise decay 0.75 for its 12 blocks; a second backbone
+    # for the ensemble (EXP-063: DINOv3 + DINOv2 was the best pair), not meant to beat DINOv3
+    cv_runs('EXP-070_dinov2_recipe', 'EXP-070', 'DINOv2-B with the EXP-067 recipe, llrd 0.75 (12 blocks)',
+            merge_cfg(D5_VIT, arch='dinov2_b', optimizer={'llrd': 0.75}), folds)
+
+
+for _k in FOLD_IDS:
+    globals()['cv70_f%d' % _k] = lambda k=_k: cv70([k])
+
+
 def cv_test_probs(prefix, folds=FOLD_IDS):
     """Mean test probabilities of the 5 fold models of a CV experiment (plan, phase 7: no retraining on all the data; each
     model saw 80 % of the images and is validated). Rebuilt from experiments/configs/<prefix>.json + its .weights.h5."""

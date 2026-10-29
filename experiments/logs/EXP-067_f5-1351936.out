@@ -1,0 +1,60 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n3.hpc.lan job=1351936 gres=1 commit=ce55920 start=2026-10-29T02:39:05+00:00
+cmd: python sweep.py cv67_f5
+name, memory.total [MiB], driver_version
+NVIDIA A100-PCIE-40GB, 40960 MiB, 545.23.08
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793241549.629061    3555 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793241555.022081    3555 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+==== cv67_f5 ====
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793241568.766374    3634 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793241574.227156    3634 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(None, 224, 224, 3))
+  warnings.warn(msg)
+Traceback (most recent call last):
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1158, in <module>
+    run_experiment(*json.loads(sys.argv[2]))
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/experiment_utils.py", line 695, in run_experiment
+    callbacks.insert(3, keras.callbacks.ReduceLROnPlateau(mon, mode=mode, factor=cfg['rlr_factor'],
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 122, in error_handler
+    raise e.with_traceback(filtered_tb) from None
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/experiment_utils.py", line 454, in build
+    excluded = [v for v in var_list if no_decay(v.path, v.shape)]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: layer-wise lr decay: no encoder blocks found in the variable paths
+Traceback (most recent call last):
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1164, in <module>
+    globals()[name]()
+    ~~~~~~~~~~~~~~~^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1147, in <lambda>
+    globals()['cv67_f%d' % _k] = lambda k=_k: cv67([k])
+                                              ~~~~^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1142, in cv67
+    cv_runs('EXP-067_dinov3_recipe', 'EXP-067', 'EXP-066 + ViT recipe package (AdamW/LLRD/warmup-cosine/LS/mix/EMA)',
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            D5_VIT, folds)
+            ^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1117, in cv_runs
+    run_isolated('%s_f%d' % (prefix, k), exp_id, 'd5', change, merge_cfg(cfg, fold=k, seed=k), notes)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 41, in run_isolated
+    subprocess.run([sys.executable, os.path.abspath(__file__), '--one', json.dumps([run_id, exp_id, phase, change, cfg, notes])],
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   check=True)
+                   ^^^^^^^^^^^
+  File "/media/apps/avx512-2021/software/Python/3.13.5-GCCcore-14.3.0/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/bin/python', '/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py', '--one', '["EXP-067_dinov3_recipe_f5", "EXP-067", "d5", "EXP-066 + ViT recipe package (AdamW/LLRD/warmup-cosine/LS/mix/EMA)", {"res": 224, "norm": "raw", "input_relu": false, "hidden": [], "epochs": 30, "monitor": "val_accuracy", "es_patience": 30, "rlr_patience": 4, "activation": "leaky_relu", "leaky_alpha": 0.3, "optimizer": {"name": "adamw_llrd", "lr": 5e-05, "beta_1": 0.95, "beta_2": 0.999, "epsilon": 1e-08, "amsgrad": true, "clipnorm": 1.0, "momentum": 0.0, "nesterov": false, "weight_decay": 0.05, "llrd": 0.85, "ema": 0.999}, "batch_size": 32, "bn": null, "augment": ["rot90", "shift7"], "arch": "dinov3_l_web", "conv_blocks": [32, 64, 128, 256, 512], "convs_per_block": 2, "kernel": 3, "downsample": "max", "head": "gap", "eval_batch_size": 128, "weights": "imagenet", "seed": 5, "drop_path": 0.2, "schedule": "warmup_cosine_step", "warmup_epochs": 2, "label_smoothing": 0.1, "mix": "mixup_cutmix", "mix_prob": 0.5, "mix_alpha": 0.8, "cutmix_alpha": 1.0, "save": "weights", "fold": 5}, ""]']' returned non-zero exit status 1.
+srun: error: r2n3: task 0: Exited with exit code 1
+end=2026-10-29T02:40:24+00:00 exit=1

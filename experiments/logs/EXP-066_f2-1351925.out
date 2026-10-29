@@ -1,0 +1,161 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n5.hpc.lan job=1351925 gres=1 commit=102c937 start=2026-10-29T02:27:31+00:00
+cmd: python sweep.py cv66_f2
+name, memory.total [MiB], driver_version
+Tesla V100-PCIE-16GB, 16384 MiB, 545.23.08
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793240857.411362    5482 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793240863.360041    5482 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+==== cv66_f2 ====
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793240876.876880    5518 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793240882.678433    5518 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(None, 224, 224, 3))
+  warnings.warn(msg)
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/optimizers/base_optimizer.py:870: UserWarning: Gradients do not exist for variables ['dinov3_backbone_embeddings/mask_token'] when minimizing the loss. If using `model.compile()`, did you forget to provide a `loss` argument?
+  warnings.warn(
+Could not load symbol cuStreamGetGreenCtx. Error: /lib64/libcuda.so.1: undefined symbol: cuStreamGetGreenCtx
+Traceback (most recent call last):
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1138, in <module>
+    run_experiment(*json.loads(sys.argv[2]))
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/experiment_utils.py", line 562, in run_experiment
+    h = model.fit(train_seq, epochs=cfg['epochs'], callbacks=callbacks, verbose=verbose)
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 122, in error_handler
+    raise e.with_traceback(filtered_tb) from None
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/tensorflow/python/eager/execute.py", line 59, in quick_execute
+    except TypeError as e:
+    ...<5 lines>...
+      raise e
+tensorflow.python.framework.errors_impl.NotFoundError: Graph execution error:
+
+Detected at node functional_1/dinov3_backbone_1/dinov3_backbone_embeddings_1/patch_embeddings_1/projection_1/convolution defined at (most recent call last):
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1138, in <module>
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/experiment_utils.py", line 562, in run_experiment
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/backend/tensorflow/trainer.py", line 399, in fit
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/backend/tensorflow/trainer.py", line 241, in function
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/backend/tensorflow/trainer.py", line 154, in multi_step_on_iterator
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/backend/tensorflow/trainer.py", line 125, in wrapper
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/backend/tensorflow/trainer.py", line 134, in one_step_on_data
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/backend/tensorflow/trainer.py", line 59, in train_step
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/layers/layer.py", line 941, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/ops/operation.py", line 59, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 156, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py", line 183, in call
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/ops/function.py", line 206, in _run_through_graph
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py", line 655, in call
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/layers/layer.py", line 941, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/ops/operation.py", line 59, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 156, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py", line 183, in call
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/ops/function.py", line 206, in _run_through_graph
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py", line 655, in call
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/layers/layer.py", line 941, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/ops/operation.py", line 59, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 156, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras_hub/src/models/dinov3/dinov3_layers.py", line 168, in call
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/layers/layer.py", line 941, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/ops/operation.py", line 59, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 156, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras_hub/src/models/dinov3/dinov3_layers.py", line 51, in call
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/layers/layer.py", line 941, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 117, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/ops/operation.py", line 59, in __call__
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/utils/traceback_utils.py", line 156, in error_handler
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/layers/convolutional/base_conv.py", line 250, in call
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/layers/convolutional/base_conv.py", line 240, in convolution_op
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/ops/nn.py", line 1350, in conv
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/backend/tensorflow/nn.py", line 340, in conv
+
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/backend/tensorflow/nn.py", line 313, in _conv
+
+No algorithm worked!  Error messages:
+  Profiling failure on CUDNN engine eng1{}: UNKNOWN: <unknown cudnn status: 5003>
+in external/xla/xla/stream_executor/cuda/cuda_dnn.cc(5270): 'status'
+	 [[{{node functional_1/dinov3_backbone_1/dinov3_backbone_embeddings_1/patch_embeddings_1/projection_1/convolution}}]] [Op:__inference_multi_step_on_iterator_131123]
+Traceback (most recent call last):
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1144, in <module>
+    globals()[name]()
+    ~~~~~~~~~~~~~~~^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1127, in <lambda>
+    globals()['cv66_f%d' % _k] = lambda k=_k: cv66([k])
+                                              ~~~~^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1123, in cv66
+    cv_runs('EXP-066_dinov3_dp', 'EXP-066', 'EXP-062 recipe, 5-fold CV (baseline of delivery 5)', D4_FINAL, folds)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 1117, in cv_runs
+    run_isolated('%s_f%d' % (prefix, k), exp_id, 'd5', change, merge_cfg(cfg, fold=k, seed=k), notes)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py", line 41, in run_isolated
+    subprocess.run([sys.executable, os.path.abspath(__file__), '--one', json.dumps([run_id, exp_id, phase, change, cfg, notes])],
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                   check=True)
+                   ^^^^^^^^^^^
+  File "/media/apps/avx512-2021/software/Python/3.13.5-GCCcore-14.3.0/lib/python3.13/subprocess.py", line 577, in run
+    raise CalledProcessError(retcode, process.args,
+                             output=stdout, stderr=stderr)
+subprocess.CalledProcessError: Command '['/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/bin/python', '/media/beegfs/home_nuevo/y404/y404034/image-recognition/sweep.py', '--one', '["EXP-066_dinov3_dp_f2", "EXP-066", "d5", "EXP-062 recipe, 5-fold CV (baseline of delivery 5)", {"res": 224, "norm": "raw", "input_relu": false, "hidden": [], "epochs": 60, "monitor": "val_accuracy", "es_patience": 10, "rlr_patience": 4, "activation": "leaky_relu", "leaky_alpha": 0.3, "optimizer": {"name": "adam", "lr": 3e-05, "beta_1": 0.95, "beta_2": 0.999, "epsilon": 1e-08, "amsgrad": true, "clipnorm": 1.0, "momentum": 0.0, "nesterov": false, "weight_decay": 0.0}, "batch_size": 32, "bn": null, "augment": ["rot90", "shift7"], "arch": "dinov3_l_web", "conv_blocks": [32, 64, 128, 256, 512], "convs_per_block": 2, "kernel": 3, "downsample": "max", "head": "gap", "eval_batch_size": 128, "weights": "imagenet", "seed": 2, "drop_path": 0.2, "save": "weights", "fold": 2}, ""]']' returned non-zero exit status 1.
+srun: error: r2n5: task 0: Exited with exit code 1
+end=2026-10-29T02:29:48+00:00 exit=1

@@ -99,9 +99,10 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-063 | 2026-10-28 | D4 | Ensembles de los modelos con fine-tuning + TTA rot90_shift4 (solo validación) | EXP-060_dinov3_l_web | DINOv3 web + TTA 0,852 / 0,865; **DINOv3 web + DINOv2-B 0,859 / 0,881**; 10 modelos 0,857 / 0,877 | TTA −0,1 pp; ensemble de 2 +0,6 pp | `experiments/ensembles/EXP-063_*.json` | ejecutado |
 | EXP-064 | 2026-10-28 | D4 | Bagging de la receta de EXP-062 (DINOv3-L web, stochastic depth 0,2): 3 miembros, cada uno con su muestra bootstrap y su semilla | EXP-062 | **0,857 / 0,879 / 0,570** (miembros 0,837–0,849) | empate: +0,05 pp acc, −0,2 pp mean recall, −2,7 pp min recall | `experiments.csv`, `experiments/ensembles/EXP-064_ens_bag.json` | ejecutado (modelo de la entrega 4) |
 | EXP-065 | 2026-10-28 | D4 | Los 3 miembros de EXP-064 reentrenados con bootstrap de train + validación; `prediction.zip` de la entrega 4 | EXP-064 | — (sin validación; solo la nota del challenge) | — | `submissions/EXP-065/` | ejecutado (zip verificado; nota pendiente) |
-| EXP-066 | 2026-10-29 | D5 | Receta exacta de EXP-062 en validación cruzada de 5 folds (DEC-023): línea base de la entrega 5 | EXP-062 | pendiente | — | `experiments/oof/EXP-066_dinov3_dp_f*`, `experiments/cv/` | enviado |
+| EXP-066 | 2026-10-29 | D5 | Receta exacta de EXP-062 en validación cruzada de 5 folds (DEC-023): línea base de la entrega 5 | EXP-062 | **OOF 0,854 [0,849; 0,859] / 0,873 / 0,595**; folds 0,849–0,858 (sd 0,3 pp) | — (línea base) | `experiments/oof/EXP-066_dinov3_dp_f*`, `experiments/cv/EXP-066_dinov3_dp*` | ejecutado (línea base) |
 | EXP-067 | 2026-10-29 | D5 | Paquete de fine-tuning del ViT (AdamW + LLRD 0,85 + warmup/coseno + label smoothing + MixUp/CutMix + EMA), varios factores a la vez | EXP-066 | pendiente | — | `experiments/oof/EXP-067_dinov3_recipe_f*`, `experiments/cv/` | preparado (tests superados) |
 | EXP-068 | 2026-10-29 | D5 | La mejor receta con la entrada a 448 px (bicúbico) | EXP-067 (si gana a EXP-066) | pendiente | — | `experiments/oof/EXP-068_dinov3_448_f*` | fold 1 enviado (medida de coste) |
+| EXP-070 | 2026-10-29 | D5 | DINOv2-B con la receta de EXP-067 (LLRD 0,75, 12 bloques): segundo backbone para el ensemble | EXP-067 | pendiente | — | `experiments/oof/EXP-070_dinov2_recipe_f*` | enviado |
 
 ---
 
@@ -1303,8 +1304,24 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Cambio:** solo el protocolo (DEC-023). Receta `D4_FINAL` sin tocar: DINOv3-L web, 224 px, drop path 0,2, Adam (AMSGrad, β1 0,95, clipnorm 1) con lr 3e-5, `ReduceLROnPlateau` y EarlyStopping sobre `val_accuracy` del fold, batch 32, rotaciones + desplazamientos de 7 px, float32. Fold k con semilla k. Se guardan solo los pesos (CHG-045), sin efecto en el entrenamiento.
 - **Configuración:** `experiments/configs/EXP-066_dinov3_dp.json`.
 - **Comprobación prevista:** si la accuracy OOF se aleja más de ~1,5 pp de 0,85, parar y avisar (plan, fase 1).
-- **Coste:** 5 trabajos de ~2-3 h (A100); límite de 6 h por trabajo.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1351924, 1351931 (fold 2 reenviado, ISS-023), 1351926, 1351927 y 1351928, todos COMPLETED. Folds 1, 2 y 5 en A100 (~315 s por época); folds 3 y 4 en L40S (~346 s por época). Entre 2 h 22 y 3 h 56 por fold.
+- **Resultados** (`tools/cv_eval.py summary`; `experiments/cv/EXP-066_dinov3_dp.json`, matriz de confusión en `_cm.png` / `_cm.csv`):
+
+  | | OOF (18 746 imágenes) | IC 95 % (bootstrap) | por fold (1 → 5) | sd entre folds |
+  |---|---|---|---|---|
+  | Accuracy | **0,8539** | [0,8488; 0,8590] | 0,858 · 0,853 · 0,853 · 0,856 · 0,849 | 0,32 pp |
+  | Mean recall | 0,8732 | [0,8677; 0,8788] | 0,875 · 0,874 · 0,875 · 0,866 · 0,877 | 0,44 pp |
+  | Min recall | 0,5946 (Truck) | [0,574; 0,615] | 0,606 · 0,595 · 0,586 · 0,620 · 0,566 | 2,1 pp |
+
+  - **Recall por clase:** Cargo plane 1,00 · Small car 0,91 · Bus 0,72 · **Truck 0,59** · Motorboat 0,91 · Fishing vessel 0,84 · Dump truck 0,74 · Excavator 0,96 · Building 0,94 · Helipad 0,95 · Storage tank 0,96 · Shipping container 0,86 · Pylon 0,96.
+  - **Épocas:** mejor época entre la 14 y la 34 (de 24 a 44 en total); train 0,95–0,99 en la mejor época.
+- **Conclusión:**
+  - **La comprobación se cumple:** 0,854, a 0,3 pp de lo esperado y 0,3 pp por debajo de EXP-062 (0,857 con 1 875 imágenes, una semilla), coherente con entrenar con un 11 % menos de imágenes.
+  - Los 5 folds coinciden dentro de 0,9 pp (sd 0,32 pp), sin ninguna anomalía (regla 6 del plan).
+  - El IC de ±0,5 pp sobre las 18 746 imágenes confirma la precisión esperada. El min recall ya no depende de Helipad (0,95 en OOF, ~111 imágenes) sino de Truck, el error dominante de siempre.
+  - Es la línea base de todas las comparaciones pareadas de la entrega 5.
+
+
 
 ### EXP-067: Paquete de fine-tuning del ViT (fase 2 del plan)
 - **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-066 (los mismos 5 folds y semillas: comparación pareada) · **Estado:** preparado (`sweep.py cv67_f1..f5`; tests de `tools/test_d5_recipe.py` superados)
@@ -1325,6 +1342,13 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Hipótesis:** es la receta estándar de fine-tuning de ViT (BEiT/DeiT/MAE [R80, R82]). EXP-060..062 mostraron que DINOv3-L llega a su techo en la época 7-13 y memoriza (train 0,95-1,00). La LLRD conserva las capas bajas cerca del preentreno; mezclar etiquetas, label smoothing y EMA regularizan la parte alta. Se espera que la accuracy OOF suba. El riesgo es que MixUp/CutMix necesiten más de 30 épocas.
 - **Fundamento de la implementación:** Adam es invariante a la escala del gradiente, así que la LLRD multiplica la lr de cada variable dentro de `update_step` (CHG-046), no el gradiente. El weight decay usa la misma lr escalada, como los grupos de parámetros de PyTorch.
 - **Coste:** 5 trabajos de ~3 h (30 épocas de ~5 min).
+- **Resultados:** pendiente.
+
+### EXP-070: DINOv2-B con la receta de la fase 2 (fase 5 del plan)
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-067 (misma receta y mismos folds; cambia el backbone) · **Estado:** enviado
+- **Objetivo:** no ganar a DINOv3, sino aportar diversidad al ensemble. En EXP-063, DINOv3 web + DINOv2-B fue el mejor par (+0,6 pp sobre DINOv3 solo).
+- **Cambio:** `arch='dinov2_b'` (86 M parámetros, 12 bloques, embeddings de posición aprendidos e interpolados a 224 px), LLRD 0,75 por bloque (plan: 0,85^24 ≈ 0,75^12 ≈ 0,02 en el bloque inferior, la misma caída total). El resto, receta de EXP-067.
+- **Se lanza antes de que termine EXP-067** porque es barato (~1,5 h por fold). Si EXP-067 no gana a EXP-066, se repite con la receta de EXP-066.
 - **Resultados:** pendiente.
 
 ### EXP-068: Entrada a 448 px (fase 3 del plan)
