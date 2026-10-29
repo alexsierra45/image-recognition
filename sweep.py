@@ -1126,6 +1126,26 @@ def cv66(folds=FOLD_IDS):
 for _k in FOLD_IDS:   # sbatch ... slurm/run.sbatch sweep.py cv66_f1
     globals()['cv66_f%d' % _k] = lambda k=_k: cv66([k])
 
+
+# EXP-067 (plan, phase 2): the ViT fine-tuning package, tested as ONE change against EXP-066 (several factors at once,
+# declared in the logbook): AdamW wd 0.05 without decay on 1-D variables and tokens, layer-wise lr decay 0.85 per block
+# (peak 5e-5 on the last block and the head), per-step warmup of 2 epochs + cosine to 0, 30 epochs without early stopping
+# (best epoch kept), label smoothing 0.1, MixUp (0.8) / CutMix (1.0) on half of the batches, EMA 0.999 of the weights
+# (validation and checkpoint with the EMA weights). The rest as EXP-062: drop path 0.2, rot90 + shift7, batch 32,
+# AMSGrad, beta_1 0.95, clipnorm 1. Tests: tools/test_d5_recipe.py.
+D5_VIT = merge_cfg(D4_FINAL, optimizer={'name': 'adamw_llrd', 'lr': 5e-5, 'weight_decay': 0.05, 'llrd': 0.85, 'ema': 0.999},
+                   schedule='warmup_cosine_step', warmup_epochs=2, epochs=30, es_patience=30, label_smoothing=0.1,
+                   mix='mixup_cutmix', mix_prob=0.5, mix_alpha=0.8, cutmix_alpha=1.0)
+
+
+def cv67(folds=FOLD_IDS):
+    cv_runs('EXP-067_dinov3_recipe', 'EXP-067', 'EXP-066 + ViT recipe package (AdamW/LLRD/warmup-cosine/LS/mix/EMA)',
+            D5_VIT, folds)
+
+
+for _k in FOLD_IDS:
+    globals()['cv67_f%d' % _k] = lambda k=_k: cv67([k])
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.

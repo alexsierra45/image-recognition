@@ -13,6 +13,7 @@ import csv
 import json
 import math
 import os
+import re
 import time
 
 os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '2')
@@ -92,6 +93,11 @@ DEFAULT_CFG = {
     'augment': [],            # subset of ['flip', 'rot90', 'color', 'shiftK', 'rcrop', 'jitter', 'erase'] (see augment_batch)
     'mix': None,              # None | 'mixup' | 'cutmix': mixes images and labels within the batch
     'mix_alpha': 0.2,         # Beta(alpha, alpha) of the mixing proportion
+    # delivery 5 (EXP-067, CHG-046): mix 'mixup_cutmix' = with prob mix_prob one of the two per batch (50/50), MixUp with
+    # mix_alpha and CutMix with cutmix_alpha; optimizer 'adamw_llrd' reads optimizer keys llrd (layer-wise lr decay per
+    # block), ema (EMA decay of the weights, validation with the EMA weights) and grad_accum; schedule 'warmup_cosine_step'
+    # = per-step linear warmup of warmup_epochs, then cosine to 0 at the end of `epochs`
+    'mix_prob': 1.0, 'cutmix_alpha': 1.0,
 }
 
 _DATA = {}
@@ -220,9 +226,10 @@ class CachedSequence(keras.utils.PyDataset):
     """Batches from the uint8 cache, converted to float32 per batch. Returns (x, one_hot, sample_weight)."""
 
     def __init__(self, x, y, idx, batch_size, shuffle, seed, augment=(), sample_w=None, oversample=None, mix=None,
-                 mix_alpha=0.2, n_classes=NUM_CLASSES):
+                 mix_alpha=0.2, n_classes=NUM_CLASSES, mix_prob=1.0, cutmix_alpha=1.0):
         super().__init__()
         self.mix, self.mix_alpha, self.nc = mix, mix_alpha, n_classes
+        self.mix_prob, self.cutmix_alpha = mix_prob, cutmix_alpha
         self.x, self.y, self.idx, self.bs = x, y, np.asarray(idx), batch_size
         self.shuffle, self.augment, self.sample_w = shuffle, list(augment), sample_w
         self.rng = np.random.default_rng(seed)
@@ -250,7 +257,11 @@ class CachedSequence(keras.utils.PyDataset):
             xb = augment_batch(xb, self.rng, self.augment)
         yb = keras.utils.to_categorical(self.y[b], self.nc).astype(np.float32)
         wb = self.sample_w[self.y[b]].astype(np.float32) if self.sample_w is not None else np.ones(len(b), np.float32)
-        if self.mix:
+        if self.mix == 'mixup_cutmix':   # EXP-067: per batch, with prob mix_prob, MixUp or CutMix (50/50)
+            if self.rng.random() < self.mix_prob:
+                kind = 'mixup' if self.rng.random() < 0.5 else 'cutmix'
+                xb, yb, wb = mix_batch(xb, yb, wb, self.rng, kind, self.mix_alpha if kind == 'mixup' else self.cutmix_alpha)
+        elif self.mix:
             xb, yb, wb = mix_batch(xb, yb, wb, self.rng, self.mix, self.mix_alpha)
         return xb, yb, wb
 
@@ -407,9 +418,76 @@ def _build_mlp(cfg, data):
     return keras.Model(inp, out)
 
 
+# Variables without weight decay in the ViT recipe (EXP-067): every 1-D variable (biases, LayerNorm gamma / beta, LayerScale)
+# and the tokens / position embeddings, whose shape is (1, n, d)
+NO_DECAY_TOKENS = ('cls_token', 'register_tokens', 'mask_token', 'position_embedding')
+
+
+def no_decay(path, shape):
+    return len(shape) <= 1 or any(t in path for t in NO_DECAY_TOKENS)
+
+
+def llrd_block(path):
+    """Block of a variable for layer-wise lr decay: 'encoder/layers_i/' -> i; the embeddings (patch embedding, class /
+    register / mask tokens, position embedding) -> 0, as the first block; None for the rest (final norm, head) = the top."""
+    m = re.search(r'(?:^|/)encoder/layers?_(\d+)/', path)
+    if m:
+        return int(m.group(1))
+    return 0 if re.search(r'(?:^|/)embeddings/', path) else None
+
+
+class LayerwiseAdamW(keras.optimizers.AdamW):
+    """AdamW with layer-wise lr decay (Clark et al. 2020; Bao et al. 2022): variable of block i gets lr * llrd ** (top - i),
+    the last block and the head the full lr. Adam is invariant to the gradient scale, so the lr itself is scaled, inside
+    update_step. The decoupled weight decay uses the same per-variable lr (as torch param groups) and skips no_decay()."""
+
+    def __init__(self, llrd=1.0, **kwargs):
+        super().__init__(**kwargs)
+        self.llrd = float(llrd)
+
+    def build(self, var_list):
+        excluded = [v for v in var_list if no_decay(v.path, v.shape)]
+        self.exclude_from_weight_decay(var_list=excluded)   # must precede build
+        super().build(var_list)
+        blocks = [llrd_block(v.path) for v in var_list]
+        top = max([b for b in blocks if b is not None], default=0)
+        assert self.llrd == 1.0 or top > 0, 'layer-wise lr decay: no encoder blocks found in the variable paths'
+        self.lr_scales = [1.0 if b is None else self.llrd ** (top - b) for b in blocks]
+        self.no_decay_paths = [v.path for v in excluded]
+        groups = {}
+        for b, sc in zip(blocks, self.lr_scales):
+            groups.setdefault('top' if b is None else b, sc)
+        print('LayerwiseAdamW: %d variables, %d blocks, llrd %.3g, lr scale per block %s' % (
+            len(var_list), top + 1, self.llrd, {k: round(v, 5) for k, v in groups.items()}), flush=True)
+        print('LayerwiseAdamW: no weight decay on %d variables: %s' % (len(excluded), self.no_decay_paths), flush=True)
+
+    def _scale(self, variable):
+        return self.lr_scales[self._get_variable_index(variable)]
+
+    def update_step(self, gradient, variable, learning_rate):
+        return super().update_step(gradient, variable, learning_rate * self._scale(variable))
+
+    def _apply_weight_decay(self, variables):
+        if self.weight_decay is None:
+            return
+        for v in variables:
+            if self._use_weight_decay(v):
+                lr = keras.ops.cast(self.learning_rate, v.dtype) * self._scale(v)
+                v.assign(v - v * keras.ops.cast(self.weight_decay, v.dtype) * lr)
+
+    def get_config(self):
+        return {**super().get_config(), 'llrd': self.llrd}
+
+
 def build_optimizer(o):
     clip = o.get('clipnorm') or None
     name = o['name']
+    if name == 'adamw_llrd':   # EXP-067
+        ema = o.get('ema') or 0.0
+        return LayerwiseAdamW(llrd=o.get('llrd', 1.0), learning_rate=o['lr'], weight_decay=o['weight_decay'],
+                              beta_1=o['beta_1'], beta_2=o['beta_2'], epsilon=o['epsilon'], amsgrad=o['amsgrad'],
+                              clipnorm=clip, use_ema=bool(ema), ema_momentum=ema or 0.99,
+                              gradient_accumulation_steps=o.get('grad_accum') or None)
     if name == 'adam':
         return keras.optimizers.Adam(o['lr'], beta_1=o['beta_1'], beta_2=o['beta_2'], epsilon=o['epsilon'],
                                      amsgrad=o['amsgrad'], clipnorm=clip)
@@ -441,6 +519,54 @@ class EpochMetrics(keras.callbacks.Callback):
         logs['epoch_time'] = time.time() - self.t0
 
 
+class EMASwap(keras.callbacks.Callback):
+    """Validation and checkpoint with the EMA weights (EXP-067): first callback, so at the end of each epoch it puts the EMA
+    weights in the model before EpochMetrics and ModelCheckpoint, and puts the training weights back at the start of the
+    next epoch. Exact swap through a copy (keras.callbacks.SwapEMAWeights swaps with additions, which loses low bits).
+    After fit, Keras overwrites the model with the EMA slot; run_experiment reloads the best checkpoint anyway."""
+
+    def __init__(self):
+        super().__init__()
+        self.swapped = False
+
+    def swap(self):
+        opt = self.model.optimizer
+        for var, avg in zip(self.model.trainable_variables, opt._model_variables_moving_average):
+            tmp = tf.identity(var.value)
+            var.assign(avg)
+            avg.assign(tmp)
+        self.swapped = not self.swapped
+
+    def on_epoch_end(self, epoch, logs=None):
+        if not self.swapped:
+            self.swap()
+
+    def on_epoch_begin(self, epoch, logs=None):
+        if self.swapped:
+            self.swap()
+
+
+class StepWarmupCosine(keras.callbacks.Callback):
+    """schedule 'warmup_cosine_step': per-step linear warmup to the peak lr over warmup_epochs, then cosine to 0 at the
+    last step of `epochs` (EXP-067; Loshchilov & Hutter 2017, Goyal et al. 2017)."""
+
+    def __init__(self, peak, warmup_epochs, epochs):
+        super().__init__()
+        self.peak, self.warmup_epochs, self.epochs, self.epoch = peak, warmup_epochs, epochs, 0
+
+    def lr_at(self, t, steps):
+        warm, total = self.warmup_epochs * steps, self.epochs * steps
+        if t < warm:
+            return self.peak * (t + 1) / warm
+        return self.peak * 0.5 * (1 + math.cos(math.pi * (t - warm) / max(1, total - warm)))
+
+    def on_epoch_begin(self, epoch, logs=None):
+        self.epoch = epoch
+
+    def on_train_batch_begin(self, batch, logs=None):
+        self.model.optimizer.learning_rate.assign(self.lr_at(self.epoch * self.params['steps'] + batch, self.params['steps']))
+
+
 class EpochLR(keras.callbacks.Callback):
     """Per-epoch learning rate: linear warmup, then cosine / exponential decay (or untouched for plateau/constant)."""
 
@@ -450,6 +576,8 @@ class EpochLR(keras.callbacks.Callback):
 
     def on_epoch_begin(self, epoch, logs=None):
         c, w = self.cfg, self.cfg['warmup_epochs']
+        if c['schedule'] == 'warmup_cosine_step':   # per step, StepWarmupCosine
+            return
         if epoch < w:
             lr = self.base * (epoch + 1) / (w + 1)
         elif c['schedule'] == 'cosine':
@@ -543,7 +671,8 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     model.compile(optimizer=build_optimizer(cfg['optimizer']), loss=loss, metrics=['accuracy'])
     sw = class_weights(y[tr], cfg['class_weight'], nc) if cfg['class_weight'] else None
     train_seq = CachedSequence(x, y, tr, cfg['batch_size'], True, cfg['seed'], cfg['augment'], sw, cfg['oversample'],
-                               cfg['mix'], cfg['mix_alpha'], n_classes=nc)
+                               cfg['mix'], cfg['mix_alpha'], n_classes=nc, mix_prob=cfg['mix_prob'],
+                               cutmix_alpha=cfg['cutmix_alpha'])
 
     mon = cfg['monitor']
     mode = 'min' if mon == 'val_loss' else 'max'
@@ -558,6 +687,10 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     if cfg['schedule'] == 'plateau' and not cfg['train_on_all']:
         callbacks.insert(3, keras.callbacks.ReduceLROnPlateau(mon, mode=mode, factor=cfg['rlr_factor'],
                                                               patience=cfg['rlr_patience']))
+    if cfg['schedule'] == 'warmup_cosine_step':
+        callbacks.insert(2, StepWarmupCosine(cfg['optimizer']['lr'], cfg['warmup_epochs'], cfg['epochs']))
+    if cfg['optimizer'].get('ema'):   # first: EMA weights in the model before EpochMetrics and ModelCheckpoint
+        callbacks.insert(0, EMASwap())
     t0 = time.time()
     h = model.fit(train_seq, epochs=cfg['epochs'], callbacks=callbacks, verbose=verbose)
     elapsed = time.time() - t0

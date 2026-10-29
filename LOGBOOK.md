@@ -100,6 +100,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-064 | 2026-10-28 | D4 | Bagging de la receta de EXP-062 (DINOv3-L web, stochastic depth 0,2): 3 miembros, cada uno con su muestra bootstrap y su semilla | EXP-062 | **0,857 / 0,879 / 0,570** (miembros 0,837–0,849) | empate: +0,05 pp acc, −0,2 pp mean recall, −2,7 pp min recall | `experiments.csv`, `experiments/ensembles/EXP-064_ens_bag.json` | ejecutado (modelo de la entrega 4) |
 | EXP-065 | 2026-10-28 | D4 | Los 3 miembros de EXP-064 reentrenados con bootstrap de train + validación; `prediction.zip` de la entrega 4 | EXP-064 | — (sin validación; solo la nota del challenge) | — | `submissions/EXP-065/` | ejecutado (zip verificado; nota pendiente) |
 | EXP-066 | 2026-10-29 | D5 | Receta exacta de EXP-062 en validación cruzada de 5 folds (DEC-023): línea base de la entrega 5 | EXP-062 | pendiente | — | `experiments/oof/EXP-066_dinov3_dp_f*`, `experiments/cv/` | enviado |
+| EXP-067 | 2026-10-29 | D5 | Paquete de fine-tuning del ViT (AdamW + LLRD 0,85 + warmup/coseno + label smoothing + MixUp/CutMix + EMA), varios factores a la vez | EXP-066 | pendiente | — | `experiments/oof/EXP-067_dinov3_recipe_f*`, `experiments/cv/` | preparado (tests superados) |
 
 ---
 
@@ -1304,6 +1305,27 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Coste:** 5 trabajos de ~2-3 h (A100); límite de 6 h por trabajo.
 - **Resultados:** pendiente.
 
+### EXP-067: Paquete de fine-tuning del ViT (fase 2 del plan)
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-066 (los mismos 5 folds y semillas: comparación pareada) · **Estado:** preparado (`sweep.py cv67_f1..f5`; tests de `tools/test_d5_recipe.py` superados)
+- **Cambio: varios factores a la vez, como un único paquete** (decisión del plan; si gana, las ablaciones solo se lanzan si el usuario las pide):
+
+  | Componente | Valor |
+  |---|---|
+  | Optimizador | AdamW, weight decay 0,05 (desacoplado [R32]) |
+  | Sin weight decay | todas las variables 1-D (biases, LayerNorm, LayerScale) y los tokens CLS, de registro y de máscara |
+  | LLRD | lr pico 5e-5 en el último bloque y la cabeza; ×0,85 por bloque hacia abajo; embeddings con el factor del bloque 0 (0,85²³ ≈ 0,024) [R79, R80] |
+  | Programación de lr | warmup lineal por paso de 2 épocas + coseno hasta 0 [R31, R28] |
+  | Épocas | 30, sin early stopping; se guarda la mejor época de `val_accuracy` |
+  | Label smoothing | 0,1 [R38] |
+  | MixUp / CutMix | en la mitad de los batches, uno de los dos (50/50): MixUp α 0,8 [R49], CutMix α 1,0 [R50] |
+  | EMA de pesos | decay 0,999, validación y checkpoint con los pesos EMA [R81] |
+
+  Todo lo demás como EXP-062: drop path 0,2, rotaciones + desplazamientos de 7 px, batch 32, AMSGrad, β1 0,95, clipnorm 1, float32.
+- **Hipótesis:** es la receta estándar de fine-tuning de ViT (BEiT/DeiT/MAE [R80, R82]). EXP-060..062 mostraron que DINOv3-L llega a su techo en la época 7-13 y memoriza (train 0,95-1,00). La LLRD conserva las capas bajas cerca del preentreno; mezclar etiquetas, label smoothing y EMA regularizan la parte alta. Se espera que la accuracy OOF suba. El riesgo es que MixUp/CutMix necesiten más de 30 épocas.
+- **Fundamento de la implementación:** Adam es invariante a la escala del gradiente, así que la LLRD multiplica la lr de cada variable dentro de `update_step` (CHG-046), no el gradiente. El weight decay usa la misma lr escalada, como los grupos de parámetros de PyTorch.
+- **Coste:** 5 trabajos de ~3 h (30 épocas de ~5 min).
+- **Resultados:** pendiente.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1793,6 +1815,27 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 - `sweep.py`: `cv_runs(prefix, ...)` (5 runs `<prefix>_f1..f5`, config completa en `experiments/configs/<prefix>.json`) y `cv66_f1..f5`.
 - Probado en CPU: `cv_eval` con OOF sintéticas, y un run mínimo (CNN de 32 px, 1 época, fold 3) con salidas redirigidas al scratchpad. Escribe `T_f3.weights.h5` y las OOF (3 749 × 13), sin intersección entre train y validación.
 
+### CHG-046: Receta de fine-tuning del ViT (2026-10-29)
+- `experiment_utils.py`, todo detrás de claves nuevas que los runs anteriores no usan:
+  - `LayerwiseAdamW` (optimizador `adamw_llrd`, claves `llrd`, `ema`, `grad_accum`):
+    - lr por variable igual a lr × llrd^(último bloque − bloque), dentro de `update_step`;
+    - el bloque sale de la ruta `encoder/layers_i/`; los embeddings cuentan como el bloque 0; la norma final y la cabeza, como el último;
+    - weight decay desacoplado con la misma lr escalada;
+    - `no_decay` = variables 1-D + tokens (`cls_token`, `register_tokens`, `mask_token`, `position_embedding`);
+    - escribe en el log las escalas por bloque y la lista de variables sin decay;
+    - se detiene con un error si con llrd ≠ 1 no encuentra bloques.
+  - `EMASwap`: primer callback; pone los pesos EMA antes de `EpochMetrics` y `ModelCheckpoint` y devuelve los de entrenamiento al empezar la época siguiente. El intercambio es exacto, con copia. `keras.callbacks.SwapEMAWeights` intercambia con sumas y pierde bits, y no prevé una validación propia.
+  - `StepWarmupCosine` (schedule `warmup_cosine_step`): warmup lineal por paso + coseno a 0. `EpochLR` no actúa con este schedule.
+  - `mix='mixup_cutmix'` con `mix_prob` y `cutmix_alpha`: los runs con `mix` = 'mixup' o 'cutmix' consumen el RNG igual que antes.
+- `tools/test_d5_recipe.py`, sobre un DINOv3 aleatorio de 4 bloques en CPU. Pasan los 6 tests:
+  - **LLRD:** |actualización| / lr por bloque = 0,614 / 0,722 / 0,850 / 1,000, y 1,000 en la cabeza. Razón entre bloques consecutivos: 0,85 exacta.
+  - **Weight decay:** las 55 variables 1-D y los 3 tokens no cambian con gradiente 0; las demás cambian exactamente −lr·escala·wd·w.
+  - **EMA:** accuracy 0,2422 con los pesos de entrenamiento frente a 0,2402 con los EMA; los de entrenamiento se restauran bit a bit.
+  - **Mix:** se mezcla el 45 % de los batches y las etiquetas suman 1.
+  - **DropPath:** el parche de ISS-022 sigue activo.
+  - **Schedule:** pico 5e-5 al final de la época 2 y ~0 al final.
+- `sweep.py`: `D5_VIT` y `cv67_f1..f5`.
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
@@ -1883,6 +1926,9 @@ Detectada porque EXP-057 salió idéntico a EXP-055_resnet50, época a época. `
 
 ### ISS-022: El drop path de DINOv2 / DINOv3 en keras-hub 0.25.1 no funcionaba · resuelta (→ CHG-043)
 EXP-062 (trabajo 1351297) falló a los 49 s: `DINOV3DropPath` fija la forma del ruido en `build` con el tamaño de batch estático (`None` en el grafo de `fit`) y `random.uniform` no acepta `None`. Al leer el código salió un segundo bug, más grave: no hay `floor`, así que la capa no se salta ninguna rama residual, sino que la multiplica por ruido uniforme en [1, 1 / keep]. Eso no es stochastic depth [R76]. `DINOV2DropPath` tiene el mismo código. No afecta a ningún run anterior: las capas solo existen con `drop_path_rate > 0`, y hasta EXP-062 siempre era 0.
+
+### ISS-023: `--gres=gpu:1` puede asignar una V100 de 16 GB, donde DINOv3-L no entrena · resuelta (pedir `gpu:a100:1` o `gpu:l40s:1`)
+El trabajo 1351925 (EXP-066 fold 2) cayó en r2n5, con una Tesla V100-PCIE-16GB, y falló en el primer paso: cuDNN no encontró ningún algoritmo para la convolución del patch embedding («No algorithm worked», estado 5003). La causa probable es la falta de memoria (DINOv3-L, float32, batch 32) o la compatibilidad de esa arquitectura con TF 2.21. En la entrega 4 siempre había tocado una A100 por azar. **Resolución:** los trabajos de DINOv3-L piden el tipo de GPU de forma explícita. El fold 2 se reenvió como 1351931 (A100).
 
 ## Ideas pendientes (backlog)
 
@@ -2297,6 +2343,10 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 ---
 - **[R77]** Kohavi (1995). *A Study of Cross-Validation and Bootstrap for Accuracy Estimation and Model Selection*. IJCAI. (validación cruzada estratificada de 10 o 5 folds)
 - **[R78]** Efron, Tibshirani (1993). *An Introduction to the Bootstrap*. Chapman & Hall. (intervalos por percentiles)
+- **[R79]** Clark, Luong, Le, Manning (2020). *ELECTRA: Pre-training Text Encoders as Discriminators Rather Than Generators*. ICLR. (layer-wise lr decay)
+- **[R80]** Bao, Dong, Piao, Wei (2022). *BEiT: BERT Pre-Training of Image Transformers*. ICLR. (LLRD en el fine-tuning de ViT)
+- **[R81]** Polyak, Juditsky (1992). *Acceleration of Stochastic Approximation by Averaging*. SIAM J. Control Optim. (promedio de pesos; la EMA es su versión exponencial, usada en DeiT [R82])
+- **[R82]** Touvron et al. (2021). *Training data-efficient image transformers & distillation through attention*. ICML. (DeiT: receta de ViT con MixUp/CutMix, label smoothing y EMA)
 
 ## Plantillas
 
