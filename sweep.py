@@ -1219,6 +1219,11 @@ def submit_cv(exp_id, prefixes, w, tau):
     np.savez(os.path.join(EXP_DIR, 'ensembles', exp_id + '_test_probs.npz'), test=p, **{q: r for q, r in zip(prefixes, parts)})
     print('submission ->', os.path.join(d, 'prediction.zip'), flush=True)
 
+
+def sub73():
+    # EXP-073 (plan, phase 7): the 5 fold models of EXP-067, w = 1 (EXP-071: DINOv2-B adds nothing), tau = 0 (EXP-072)
+    submit_cv('EXP-073', ['EXP-067_dinov3_recipe'], 1.0, 0.0)
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.

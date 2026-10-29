@@ -28,3 +28,5 @@ Could not load symbol cuStreamGetGreenCtx. Error: /lib64/libcuda.so.1: undefined
 Expected: {'pixel_values': 'pixel_values'}
 Received: inputs=Tensor(shape=(32, 448, 448, 3))
   warnings.warn(msg)
+EXP-068_dinov3_448_f1        EXP-067 recipe with the input at 448 px  params=303142925 ep=19/30 train_acc=0.908 val_acc=0.857 mean_recall=0.871 min_rec=0.586 44545s
+end=2026-10-29T15:28:59+00:00 exit=0
