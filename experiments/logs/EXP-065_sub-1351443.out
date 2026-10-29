@@ -1,0 +1,27 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n2.hpc.lan job=1351443 gres=0 commit=70d30de start=2026-10-28T20:58:23+00:00
+cmd: python sweep.py submit_d4
+name, memory.total [MiB], driver_version
+NVIDIA A100-PCIE-40GB, 40960 MiB, 545.23.08
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793221110.534508 1571928 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1793221120.262726 1571928 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+==== submit_d4 ====
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(256, 224, 224, 3))
+  warnings.warn(msg)
+Could not load symbol cuStreamGetGreenCtx. Error: /lib64/libcuda.so.1: undefined symbol: cuStreamGetGreenCtx
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(None, 224, 224, 3))
+  warnings.warn(msg)
+predicted EXP-065_full_bag_dinov3_dp
+predicted EXP-065_full_bag_dinov3_dp_seed2
+predicted EXP-065_full_bag_dinov3_dp_seed3
+submission -> /media/beegfs/home_nuevo/y404/y404034/image-recognition/submissions/EXP-065/prediction.zip
+end=2026-10-28T21:01:08+00:00 exit=0

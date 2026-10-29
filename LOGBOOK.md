@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 4 (2026-10-28):** fine-tuning de 13 backbones + regularización + ensembles (EXP-055..063, 1 semilla). **Mejor modelo único: DINOv3-L web con stochastic depth 0,2, 0,857 / 0,880 (EXP-062)**; mejor ensemble: DINOv3-L web + DINOv2-B con TTA, 0,859 / 0,881 (EXP-063). La TTA no ayuda a DINOv3; lr 1e-5 no mejora (EXP-061). Siguiente: elegir el modelo de la entrega 4, reentrenarlo con train + validación (como EXP-051), el `prediction.zip`, el notebook y el informe conjunto |
+| Próximo paso | **Entrega 4 (2026-10-28):** fine-tuning de 13 backbones + regularización + ensembles (EXP-055..063, 1 semilla). Mejor modelo único: DINOv3-L web con stochastic depth 0,2, 0,857 / 0,880 (EXP-062). **Modelo de la entrega 4: bagging de 3 de esos modelos (EXP-064, 0,857 / 0,879 en validación, empate con EXP-062)**, reentrenado con train + validación → `submissions/EXP-065/prediction.zip` (verificado). Siguiente: subir el zip, el notebook de la entrega 4 y el informe conjunto 3+4 (`make bundle D=03_04`), etiqueta `delivery-04` |
 
 ## Índice de experimentos
 
@@ -97,8 +97,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-061 | 2026-10-28 | D4 | DINOv3-L web con lr 1e-5 | EXP-060_dinov3_l_web | 0,848 / 0,869 / 0,561 | −0,6 pp (ruido) | `experiments.csv` | ejecutado (no mejora) |
 | EXP-062 | 2026-10-28 | D4 | DINOv3-L web con stochastic depth 0,2 | EXP-060_dinov3_l_web | **0,857 / 0,880 / 0,597** | +0,3 pp acc, +1,1 pp mean recall, +5 pp min recall; train final 0,953 (base 0,999) | `experiments.csv` | ejecutado (mejor modelo único) |
 | EXP-063 | 2026-10-28 | D4 | Ensembles de los modelos con fine-tuning + TTA rot90_shift4 (solo validación) | EXP-060_dinov3_l_web | DINOv3 web + TTA 0,852 / 0,865; **DINOv3 web + DINOv2-B 0,859 / 0,881**; 10 modelos 0,857 / 0,877 | TTA −0,1 pp; ensemble de 2 +0,6 pp | `experiments/ensembles/EXP-063_*.json` | ejecutado |
-| EXP-064 | 2026-10-28 | D4 | Bagging de la receta de EXP-062 (DINOv3-L web, stochastic depth 0,2): 3 miembros, cada uno con su muestra bootstrap y su semilla | EXP-062 | pendiente | — | `experiments.csv`, `experiments/ensembles/EXP-064_ens_bag.json` | enviado |
-| EXP-065 | 2026-10-28 | D4 | Los 3 miembros de EXP-064 reentrenados con bootstrap de train + validación; `prediction.zip` de la entrega 4 | EXP-064 | — (sin validación; solo la nota del challenge) | — | `submissions/EXP-065/` | enviado |
+| EXP-064 | 2026-10-28 | D4 | Bagging de la receta de EXP-062 (DINOv3-L web, stochastic depth 0,2): 3 miembros, cada uno con su muestra bootstrap y su semilla | EXP-062 | **0,857 / 0,879 / 0,570** (miembros 0,837–0,849) | empate: +0,05 pp acc, −0,2 pp mean recall, −2,7 pp min recall | `experiments.csv`, `experiments/ensembles/EXP-064_ens_bag.json` | ejecutado (modelo de la entrega 4) |
+| EXP-065 | 2026-10-28 | D4 | Los 3 miembros de EXP-064 reentrenados con bootstrap de train + validación; `prediction.zip` de la entrega 4 | EXP-064 | — (sin validación; solo la nota del challenge) | — | `submissions/EXP-065/` | ejecutado (zip verificado; nota pendiente) |
 
 ---
 
@@ -1273,14 +1273,26 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Cambio:** `bootstrap=True`, semillas 1, 2 y 3, receta de EXP-062 sin tocar. Ensemble: media de las softmax, sin TTA (EXP-063: no ayuda a DINOv3).
 - **Comparación:** el ensemble frente a EXP-062 (un modelo con todo el train). No hay un ensemble de semillas de DINOv3 con todo el train para separar el efecto del bootstrap del de promediar: costaría 3 runs más (~2 h cada uno).
 - **Coste:** 3 trabajos de ~2,2 h en paralelo (A100) + 1 corto de evaluación.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1351436..1351438 (miembros, 1 h 52, 2 h 39 y 3 h 08 en A100) y 1351439 (evaluación, 3 min), todos COMPLETED con exit 0.
+- **Resultados** (validación; acc / mean recall / min recall; `experiments.csv` y `experiments/ensembles/EXP-064_ens_bag.json`):
+
+  | Run | Mejor época | Acc | Mean recall | Min recall |
+  |---|---|---|---|---|
+  | miembro seed 1 | 9 | 0,847 | 0,872 | 0,484 |
+  | miembro seed 2 | 17 | 0,849 | 0,869 | 0,579 |
+  | miembro seed 3 | 22 | 0,837 | 0,862 | 0,579 |
+  | **ensemble bagging (media softmax)** | — | **0,857** | **0,879** | **0,570** (Truck) |
+  | EXP-062 (base, un modelo, todo el train) | 7 | 0,857 | 0,880 | 0,597 |
+
+- **Conclusión:** empate con la base: +0,05 pp de acc, −0,2 pp de mean recall y −2,7 pp de min recall, diferencias dentro del ruido de 1 semilla (regla 4). Cada miembro pierde de 0,8 a 2 pp por ver solo ~63 % de imágenes únicas, y el promedio recupera esa pérdida (+1,3 pp sobre la media de los miembros, 0,844) pero no la supera. Coincide con EXP-047 y con [R55]: el bootstrap reduce el sesgo de cada miembro a cambio de varianza, y con 3 miembros el promedio solo compensa. Las features preentrenadas no evitan la pérdida por miembro (hipótesis de la entrada: no se cumple). Como modelo de la entrega 4 se mantiene por decisión del usuario; en el informe se presenta como equivalente a EXP-062, no como mejora.
 
 ### EXP-065: Reentrenamiento con train + validación y envío de la entrega 4
 - **Fecha:** 2026-10-28 · **Etapa:** entrega 4 · **Base:** EXP-064 · **Estado:** enviado (`sweep.py d4_full_s1..s3` y `submit_d4`), encadenado con dependencias de SLURM a EXP-064
 - **Cambio:** como EXP-051 (IDEA-019): cada miembro, con la configuración exacta de su run de EXP-064 (`full_cfg`), se entrena con el bootstrap de las 18 746 imágenes (train + validación) hasta su mejor época, repitiendo sus bajadas de lr. Predicción del test con los 3 miembros, sin TTA, promediada → `submissions/EXP-065/prediction.zip`.
 - **Aviso:** no queda validación (sus métricas en `experiments.csv` son sobre imágenes vistas). La única medida es la nota del challenge, un solo envío (DEC-020).
 - **Coste:** 3 trabajos de ~1,5 h + la predicción (~15 min).
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1351440..1351442 (1 h 02, 1 h 54 y 2 h 27; 9, 17 y 22 épocas, las mejores de cada miembro de EXP-064) y 1351443 (predicción, 3 min), todos COMPLETED con exit 0.
+- **Resultados:** `submissions/EXP-065/prediction.zip` (`prediction.json` con `images` y `annotations`, 2 365 de cada, mismos ids y mismo orden que EXP-051), probabilidades en `experiments/ensembles/EXP-065_test_probs.npz`. Coincide con la predicción de EXP-051 (entrega 3) en el 86,6 % de las imágenes del test. Las 13 clases aparecen (Small car 433 … Helipad 13). Nota del challenge: pendiente (la sube el usuario).
 
 ## Registro de cambios (CHG)
 
