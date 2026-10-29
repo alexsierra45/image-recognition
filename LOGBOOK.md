@@ -1944,6 +1944,9 @@ EXP-062 (trabajo 1351297) falló a los 49 s: `DINOV3DropPath` fija la forma del 
 ### ISS-023: `--gres=gpu:1` puede asignar una V100 de 16 GB, donde DINOv3-L no entrena · resuelta (pedir `gpu:a100:1` o `gpu:l40s:1`)
 El trabajo 1351925 (EXP-066 fold 2) cayó en r2n5, con una Tesla V100-PCIE-16GB, y falló en el primer paso: cuDNN no encontró ningún algoritmo para la convolución del patch embedding («No algorithm worked», estado 5003). La causa probable es la falta de memoria (DINOv3-L, float32, batch 32) o la compatibilidad de esa arquitectura con TF 2.21. En la entrega 4 siempre había tocado una A100 por azar. **Resolución:** los trabajos de DINOv3-L piden el tipo de GPU de forma explícita. El fold 2 se reenvió como 1351931 (A100).
 
+### ISS-024: La LLRD no encontraba los bloques de DINOv3 en el modelo real · resuelta (→ CHG-046, corrección de `llrd_block`)
+Los trabajos 1351935 y 1351936 (EXP-067, folds 4 y 5) se pararon al construir el optimizador. Fue la salvaguarda de CHG-046 («no encoder blocks found»), no un fallo del entrenamiento: no llegó a correr ningún paso. Causa: `from_preset` crea el backbone con el nombre `dinov3_backbone`, y keras-hub antepone ese nombre a sus capas (`dinov3_backbone_encoder/layers_i/…`, `dinov3_backbone_embeddings/…`). El test usaba un backbone sin nombre, con rutas `encoder/…`, y el patrón solo aceptaba `encoder/` al principio de la ruta o después de una `/`. **Resolución:** el patrón acepta también `_encoder/` y `_embeddings/`, y el test construye el backbone con `name='dinov3_backbone'`, como `from_preset`; los 6 tests vuelven a pasar. Los folds 4 y 5 se reenviaron (1351942 y 1351943); los folds 1-3, todavía en cola, arrancarán con el código corregido. **Lección**, la misma que la de ISS-022: el test tiene que reproducir el objeto real, no uno parecido.
+
 ## Ideas pendientes (backlog)
 
 Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la idea pasa a *probada → EXP-###*.

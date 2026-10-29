@@ -24,7 +24,8 @@ def tiny_model(drop_path=0.0, seed=0):
     keras.utils.set_random_seed(seed)
     b = keras_hub.models.DINOV3Backbone(patch_size=8, num_layers=N_BLOCKS, hidden_dim=32, num_heads=2, intermediate_dim=64,
                                         num_register_tokens=4, use_mask_token=True, layer_scale_init_value=1.0,
-                                        image_shape=(32, 32, 3), drop_path_rate=drop_path)
+                                        image_shape=(32, 32, 3), drop_path_rate=drop_path,
+                                        name='dinov3_backbone')   # prefixed layer names, as from_preset (ISS-024)
     inp = keras.Input((32, 32, 3))
     x = keras.ops.take(b(inp), 0, axis=1)
     return keras.Model(inp, keras.layers.Dense(13, activation='softmax')(x))

@@ -435,10 +435,11 @@ def no_decay(path, shape):
 def llrd_block(path):
     """Block of a variable for layer-wise lr decay: 'encoder/layers_i/' -> i; the embeddings (patch embedding, class /
     register / mask tokens, position embedding) -> 0, as the first block; None for the rest (final norm, head) = the top."""
-    m = re.search(r'(?:^|/)encoder/layers?_(\d+)/', path)
+    # keras-hub prefixes the layer names with the backbone name ('dinov3_backbone_encoder/layers_3/...': ISS-024)
+    m = re.search(r'(?:^|/|_)encoder/layers?_(\d+)/', path)
     if m:
         return int(m.group(1))
-    return 0 if re.search(r'(?:^|/)embeddings/', path) else None
+    return 0 if re.search(r'(?:^|/|_)embeddings/', path) else None
 
 
 class LayerwiseAdamW(keras.optimizers.AdamW):
