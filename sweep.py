@@ -1147,6 +1147,23 @@ for _k in FOLD_IDS:
     globals()['cv67_f%d' % _k] = lambda k=_k: cv67([k])
 
 
+# EXP-068 (plan, phase 3): the best recipe with the network input at 448 px (bicubic upsampling inside the model, CHG-047).
+# tools/probe_448.py (jobs 1351939, 1351945, A100 40 GB, float32): batch 32, 16 and 8 run out of memory at 448 (789 tokens);
+# batch 4 peaks at 27 GiB, 1 284 s per training epoch. Batch 4 x gradient accumulation 8 = effective batch 32 (the EMA decay
+# is corrected per micro-step). Side effects: MixUp/CutMix mix within micro-batches of 4, and Keras' Adam bias correction
+# counts micro-steps. Validation in batches of 32.
+def d5_448(recipe):
+    return merge_cfg(recipe, input_res=448, batch_size=4, eval_batch_size=32, optimizer={'grad_accum': 8})
+
+
+def cv68(folds=FOLD_IDS):
+    cv_runs('EXP-068_dinov3_448', 'EXP-068', 'EXP-067 recipe with the input at 448 px (bicubic)', d5_448(D5_VIT), folds)
+
+
+for _k in FOLD_IDS:
+    globals()['cv68_f%d' % _k] = lambda k=_k: cv68([k])
+
+
 def cv_test_probs(prefix, folds=FOLD_IDS):
     """Mean test probabilities of the 5 fold models of a CV experiment (plan, phase 7: no retraining on all the data; each
     model saw 80 % of the images and is validated). Rebuilt from experiments/configs/<prefix>.json + its .weights.h5."""

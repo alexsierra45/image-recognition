@@ -36,18 +36,19 @@ def probe(bs, res):
         times.append(time.time() - t0)
     s_step = float(np.median(times[-8:]))
     t0 = time.time()
-    model.predict(np.repeat(x, 128 // bs, 0), batch_size=128, verbose=0)
+    model.predict(np.repeat(x, 128 // bs, 0), batch_size=32, verbose=0)
     peak = tf.config.experimental.get_memory_info('GPU:0')['peak'] / 2 ** 30
     return {'res': res, 'batch': bs, 'grad_accum': accum, 'backbone_output': list(tokens), 'peak_gib': round(peak, 2),
             's_per_micro_step': round(s_step, 4), 's_per_epoch_train_15k': round(s_step * 14997 / bs, 1),
-            's_predict_128': round(time.time() - t0, 3)}
+            's_predict_128_bs32': round(time.time() - t0, 3)}
 
 
 if __name__ == '__main__':
     if len(sys.argv) == 3:
         print('RESULT ' + json.dumps(probe(int(sys.argv[1]), int(sys.argv[2]))), flush=True)
         sys.exit(0)
-    for res, bs in [(224, 32), (448, 32), (448, 16), (448, 8)]:
+    # first run (job 1351939): 448 px with batch 32, 16 and 8 runs out of memory on an A100 40 GB (float32)
+    for res, bs in [(224, 32), (448, 4), (448, 2)]:
         r = subprocess.run([sys.executable, os.path.abspath(__file__), str(bs), str(res)], capture_output=True, text=True)
         out = [l for l in r.stdout.splitlines() if l.startswith('RESULT ')]
         if out:

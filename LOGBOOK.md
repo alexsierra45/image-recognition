@@ -101,6 +101,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-065 | 2026-10-28 | D4 | Los 3 miembros de EXP-064 reentrenados con bootstrap de train + validación; `prediction.zip` de la entrega 4 | EXP-064 | — (sin validación; solo la nota del challenge) | — | `submissions/EXP-065/` | ejecutado (zip verificado; nota pendiente) |
 | EXP-066 | 2026-10-29 | D5 | Receta exacta de EXP-062 en validación cruzada de 5 folds (DEC-023): línea base de la entrega 5 | EXP-062 | pendiente | — | `experiments/oof/EXP-066_dinov3_dp_f*`, `experiments/cv/` | enviado |
 | EXP-067 | 2026-10-29 | D5 | Paquete de fine-tuning del ViT (AdamW + LLRD 0,85 + warmup/coseno + label smoothing + MixUp/CutMix + EMA), varios factores a la vez | EXP-066 | pendiente | — | `experiments/oof/EXP-067_dinov3_recipe_f*`, `experiments/cv/` | preparado (tests superados) |
+| EXP-068 | 2026-10-29 | D5 | La mejor receta con la entrada a 448 px (bicúbico) | EXP-067 (si gana a EXP-066) | pendiente | — | `experiments/oof/EXP-068_dinov3_448_f*` | fold 1 enviado (medida de coste) |
 
 ---
 
@@ -1324,6 +1325,13 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Hipótesis:** es la receta estándar de fine-tuning de ViT (BEiT/DeiT/MAE [R80, R82]). EXP-060..062 mostraron que DINOv3-L llega a su techo en la época 7-13 y memoriza (train 0,95-1,00). La LLRD conserva las capas bajas cerca del preentreno; mezclar etiquetas, label smoothing y EMA regularizan la parte alta. Se espera que la accuracy OOF suba. El riesgo es que MixUp/CutMix necesiten más de 30 épocas.
 - **Fundamento de la implementación:** Adam es invariante a la escala del gradiente, así que la LLRD multiplica la lr de cada variable dentro de `update_step` (CHG-046), no el gradiente. El weight decay usa la misma lr escalada, como los grupos de parámetros de PyTorch.
 - **Coste:** 5 trabajos de ~3 h (30 épocas de ~5 min).
+- **Resultados:** pendiente.
+
+### EXP-068: Entrada a 448 px (fase 3 del plan)
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** la mejor receta hasta el momento. EXP-067 aún no ha terminado; el fold 1 se lanza con su receta como medida de coste. Si EXP-067 no gana a EXP-066, EXP-068 se repite sobre la receta de EXP-066 · **Estado:** fold 1 enviado
+- **Hipótesis:** el preentreno de DINOv3 es a resoluciones altas [R75]. A 224 px, un vehículo pequeño ocupa unos pocos parches de 16 px, y a 448 cada objeto tiene 4 veces más tokens (789 = 1 + 4 + 28², frente a 201). Más detalle por objeto debería ayudar a separar Small car, Truck, Bus y Dump truck, el error dominante. **En contra:** los recortes originales son de 224 px, así que el reescalado bicúbico no añade información, solo tokens. Si gana, será porque el modelo aprovecha mejor la escala del preentreno, no por más detalle.
+- **Cambio:** un solo factor, la resolución de entrada a la red (`input_res=448`, reescalado bicúbico dentro del modelo; CHG-047). Para que quepa en la GPU, batch 4 × acumulación de gradientes 8 = el mismo batch efectivo de 32. Es una consecuencia técnica, no un factor elegido, pero tiene dos efectos secundarios que se anotan: MixUp/CutMix mezclan dentro de micro-batches de 4, y la corrección de sesgo de Adam de Keras cuenta micro-pasos. La EMA se corrige por micro-paso.
+- **Coste medido** (`tools/probe_448.py`, trabajos 1351939 y 1351945, A100 40 GB, float32): batch 32, 16 y 8 se quedan sin memoria; con batch 4, el pico es de 27,3 GiB y el entrenamiento cuesta 1 284 s por época (224 px: 295 s), unos **12,5 h por fold** con la validación y **~62 h de GPU los 5 folds**. Primero el fold 1 (límite de 14 h); con su tiempo real se decide si se lanzan los 4 restantes.
 - **Resultados:** pendiente.
 
 ## Registro de cambios (CHG)
