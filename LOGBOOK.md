@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Fase 1: EXP-066 (receta de EXP-062 en 5 folds, línea base) enviado. Después: paquete de fine-tuning del ViT (EXP-067), 448 px (EXP-068), DINOv2-B (EXP-070), ajustes post-hoc (EXP-071/072) y envío con los modelos de los folds (EXP-073). Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065); faltan su notebook y el informe conjunto 3+4 |
+| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Hechos: EXP-066 (línea base, OOF 0,854), **EXP-067 aceptado (OOF 0,858, +0,37 pp [+0,01; +0,71])**, EXP-070 (DINOv2-B, 0,832), EXP-071 (w = 1: sin ensemble) y EXP-072 (τ = 0: el ajuste baja la accuracy). En marcha: EXP-068 fold 1 a 448 px (trabajo 1351949); según su resultado, folds 2-5 (~50 h de GPU). Después, EXP-073 (envío con los 5 modelos de los folds). Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065); faltan su notebook y el informe conjunto 3+4 |
 
 ## Índice de experimentos
 
@@ -100,9 +100,11 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-064 | 2026-10-28 | D4 | Bagging de la receta de EXP-062 (DINOv3-L web, stochastic depth 0,2): 3 miembros, cada uno con su muestra bootstrap y su semilla | EXP-062 | **0,857 / 0,879 / 0,570** (miembros 0,837–0,849) | empate: +0,05 pp acc, −0,2 pp mean recall, −2,7 pp min recall | `experiments.csv`, `experiments/ensembles/EXP-064_ens_bag.json` | ejecutado (modelo de la entrega 4) |
 | EXP-065 | 2026-10-28 | D4 | Los 3 miembros de EXP-064 reentrenados con bootstrap de train + validación; `prediction.zip` de la entrega 4 | EXP-064 | — (sin validación; solo la nota del challenge) | — | `submissions/EXP-065/` | ejecutado (zip verificado; nota pendiente) |
 | EXP-066 | 2026-10-29 | D5 | Receta exacta de EXP-062 en validación cruzada de 5 folds (DEC-023): línea base de la entrega 5 | EXP-062 | **OOF 0,854 [0,849; 0,859] / 0,873 / 0,595**; folds 0,849–0,858 (sd 0,3 pp) | — (línea base) | `experiments/oof/EXP-066_dinov3_dp_f*`, `experiments/cv/EXP-066_dinov3_dp*` | ejecutado (línea base) |
-| EXP-067 | 2026-10-29 | D5 | Paquete de fine-tuning del ViT (AdamW + LLRD 0,85 + warmup/coseno + label smoothing + MixUp/CutMix + EMA), varios factores a la vez | EXP-066 | pendiente | — | `experiments/oof/EXP-067_dinov3_recipe_f*`, `experiments/cv/` | preparado (tests superados) |
-| EXP-068 | 2026-10-29 | D5 | La mejor receta con la entrada a 448 px (bicúbico) | EXP-067 (si gana a EXP-066) | pendiente | — | `experiments/oof/EXP-068_dinov3_448_f*` | fold 1 enviado (medida de coste) |
+| EXP-067 | 2026-10-29 | D5 | Paquete de fine-tuning del ViT (AdamW + LLRD 0,85 + warmup/coseno + label smoothing + MixUp/CutMix + EMA), varios factores a la vez | EXP-066 | **OOF 0,858 [0,852; 0,862] / 0,875 / 0,585** | **aceptado por poco:** +0,37 pp [+0,01; +0,71], 4/5 folds; min recall −1,0 pp (n. s.) | `experiments/oof/EXP-067_dinov3_recipe_f*`, `experiments/cv/EXP-067_dinov3_recipe*`, `compare_EXP-067_*` | ejecutado (nueva receta base) |
+| EXP-068 | 2026-10-29 | D5 | La mejor receta con la entrada a 448 px (bicúbico) | EXP-067 | pendiente | — | `experiments/oof/EXP-068_dinov3_448_f*` | fold 1 enviado (medida de coste) |
 | EXP-070 | 2026-10-29 | D5 | DINOv2-B con la receta de EXP-067 (LLRD 0,75, 12 bloques): segundo backbone para el ensemble | EXP-067 | OOF 0,832 [0,827; 0,838] / 0,842 / 0,523 | −2,2 pp frente a EXP-066 (no es su objetivo) | `experiments/oof/EXP-070_dinov2_recipe_f*`, `experiments/cv/EXP-070_dinov2_recipe*` | ejecutado (infraajustado: mejor época 30/30 en 3 folds) |
+| EXP-071 | 2026-10-29 | D5 | Peso w del ensemble DINOv3 (EXP-067) + DINOv2-B (EXP-070) sobre OOF, w ∈ {0; 0,1; …; 1} | EXP-067 | w = 1,0: 0,858 / 0,875 / 0,585 (= EXP-067) | ninguna: DINOv2-B no aporta (w 0,9: 0,8576 también) | `experiments/cv/EXP-071_search.json` | ejecutado (sin ensemble) |
+| EXP-072 | 2026-10-29 | D5 | Ajuste de logits log p − τ·log prior sobre EXP-071 (w = 1), τ ∈ [0; 1] | EXP-071 | τ = 0 (= EXP-067) | todo τ > 0 baja la accuracy; mejor mean recall +0,45 pp con τ 0,55 a costa de −0,26 pp de accuracy | `experiments/cv/EXP-072_search.json` | ejecutado (no se aplica) |
 
 ---
 
@@ -1324,7 +1326,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 
 
 ### EXP-067: Paquete de fine-tuning del ViT (fase 2 del plan)
-- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-066 (los mismos 5 folds y semillas: comparación pareada) · **Estado:** preparado (`sweep.py cv67_f1..f5`; tests de `tools/test_d5_recipe.py` superados)
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-066 (los mismos 5 folds y semillas: comparación pareada) · **Estado:** ejecutado, aceptado (`sweep.py cv67_f1..f5`; tests de `tools/test_d5_recipe.py` superados)
 - **Cambio: varios factores a la vez, como un único paquete** (decisión del plan; si gana, las ablaciones solo se lanzan si el usuario las pide):
 
   | Componente | Valor |
@@ -1342,7 +1344,22 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Hipótesis:** es la receta estándar de fine-tuning de ViT (BEiT/DeiT/MAE [R80, R82]). EXP-060..062 mostraron que DINOv3-L llega a su techo en la época 7-13 y memoriza (train 0,95-1,00). La LLRD conserva las capas bajas cerca del preentreno; mezclar etiquetas, label smoothing y EMA regularizan la parte alta. Se espera que la accuracy OOF suba. El riesgo es que MixUp/CutMix necesiten más de 30 épocas.
 - **Fundamento de la implementación:** Adam es invariante a la escala del gradiente, así que la LLRD multiplica la lr de cada variable dentro de `update_step` (CHG-046), no el gradiente. El weight decay usa la misma lr escalada, como los grupos de parámetros de PyTorch.
 - **Coste:** 5 trabajos de ~3 h (30 épocas de ~5 min).
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1351932, 1351933, 1351934 (L40S) y 1351942, 1351943 (A100, reenviados por ISS-024), todos COMPLETED; ~3 h por fold. Sin NaN ni accuracy de train anómala (0,92 en la mejor época).
+- **Resultados** (`tools/cv_eval.py summary` y `compare EXP-066_dinov3_dp EXP-067_dinov3_recipe`; `experiments/cv/EXP-067_dinov3_recipe.json`, `compare_EXP-067_dinov3_recipe_vs_EXP-066_dinov3_dp.json`):
+
+  | | OOF EXP-067 | IC 95 % | por fold (1 → 5) | Δ frente a EXP-066 | IC 95 % pareado de Δ | folds que mejoran |
+  |---|---|---|---|---|---|---|
+  | Accuracy | **0,8576** | [0,8523; 0,8624] | 0,856 · 0,859 · 0,854 · 0,863 · 0,857 | **+0,37 pp** | [+0,01; +0,71] | 4/5 (−0,2 · +0,5 · +0,0 · +0,7 · +0,7) |
+  | Mean recall | 0,8754 | [0,8697; 0,8811] | 0,870 · 0,878 · 0,876 · 0,878 · 0,875 | +0,22 pp | [−0,21; +0,62] | 3/5 |
+  | Min recall | 0,5846 (Truck) | [0,563; 0,606] | 0,593 · 0,575 · 0,581 · 0,611 · 0,563 | −1,0 pp | [−2,6; +0,6] | 0/5 |
+
+  - **Recall por clase:** Cargo plane 1,00 · Small car 0,92 · Bus 0,72 · **Truck 0,58** · Motorboat 0,92 · Fishing vessel 0,85 · Dump truck 0,75 · Excavator 0,97 · Building 0,95 · Helipad 0,95 · Storage tank 0,96 · Shipping container 0,85 · Pylon 0,95. Las predicciones coinciden con las de EXP-066 en el 92,5 % de las imágenes.
+  - **Épocas:** mejor época 30, 26, 30, 29 y 23 de 30; train 0,92–0,93 (EXP-066: 0,95–0,99). La val accuracy de las 6 últimas épocas varía menos de 0,2 pp en cada fold: la curva está en meseta, no subiendo.
+- **Conclusión:**
+  - **Aceptado según la regla de DEC-023, pero por poco:** el IC pareado excluye el 0 por 0,01 pp, y la mejora del fold 3 es de +0,0 pp (positiva por pocas imágenes). Es una mejora real pero pequeña, del orden de 0,4 pp, no de 1-2 pp.
+  - Reduce la memorización (train 0,92 frente a 0,95–0,99) sin bajar la validación. El error dominante no cambia: Truck sigue en 0,58 y el min recall baja 1 pp (no significativo).
+  - Como paquete, no se sabe qué componente aporta: las ablaciones solo se harían si el usuario las pide (plan, fase 2).
+  - **Pasa a ser la receta base**: EXP-068 (448 px, ya en marcha con esta receta) y EXP-070 son válidos sin repetirlos.
 
 ### EXP-070: DINOv2-B con la receta de la fase 2 (fase 5 del plan)
 - **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-067 (misma receta y mismos folds; cambia el backbone) · **Estado:** enviado
@@ -1357,8 +1374,31 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 
 
 
+### EXP-071: Peso del ensemble DINOv3 + DINOv2-B sobre OOF (fase 6 del plan)
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-067 (el miembro fuerte) · **Estado:** ejecutado
+- **Cambio:** p = w·p(EXP-067) + (1 − w)·p(EXP-070), con w ∈ {0; 0,1; …; 1} elegido por la accuracy OOF (desempate por mean recall). Sin reentrenar (`tools/cv_ensemble.py EXP-071`).
+- **Hipótesis:** en EXP-063, DINOv3 web + DINOv2-B fue el mejor par (+0,6 pp) porque los dos backbones se equivocan en imágenes distintas (evidencia empírica de EXP-063, una semilla).
+- **Resultados** (`experiments/cv/EXP-071_search.json`): la accuracy OOF sube con w de forma monótona hasta w = 0,9-1,0 (w 0,6: 0,8571; 0,8: 0,8575; 0,9 y 1,0: 0,8576). **Se elige w = 1,0, es decir, DINOv3 solo.** El min recall también es máximo con w = 1 (0,585 frente a 0,567 con w 0,6).
+- **Conclusión:** **refuta la hipótesis.** Con 2,5 pp de diferencia entre los miembros (0,858 frente a 0,832) y DINOv2-B infraajustado, el modelo débil no aporta. La ganancia de EXP-063 venía de otro protocolo (una semilla, 1 875 imágenes de validación) y era de un tamaño parecido al ruido de aquella validación. El peso se elige y se mide en las mismas predicciones OOF, así que, si acaso, este resultado es optimista a favor del ensemble, y aun así no gana.
+
+### EXP-072: Ajuste de logits por el prior de clases (fase 6 del plan)
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-071 (w = 1, es decir, EXP-067) · **Estado:** ejecutado
+- **Cambio:** predicción argmax(log p − τ·log π), con π la frecuencia de clases de train y τ ∈ {0; 0,05; …; 1} [R51]. Con la métrica principal `acc`, solo se acepta un τ que no baje la accuracy OOF.
+- **Resultados** (`experiments/cv/EXP-072_search.json`):
+
+  | τ | 0 | 0,1 | 0,2 | 0,55 | 1,0 |
+  |---|---|---|---|---|---|
+  | Accuracy | **0,8576** | 0,8564 | 0,8557 | 0,8550 | 0,8483 |
+  | Mean recall | 0,8754 | 0,8756 | 0,8770 | **0,8799** | 0,8792 |
+  | Min recall | 0,5846 | 0,5769 | 0,5733 | 0,5534 | 0,5294 |
+
+- **Conclusión:**
+  - **Todo τ > 0 baja la accuracy, así que no se aplica (τ = 0).** Es lo esperado según [R51]: el ajuste de logits optimiza el error balanceado, no la accuracy, cuando el test tiene la misma distribución de clases que train.
+  - La ganancia máxima de mean recall es de +0,45 pp (τ 0,55), a cambio de −0,26 pp de accuracy. Incluso así, el min recall baja: Truck pierde predicciones en favor de clases más raras (Bus, Dump truck). El ajuste no resuelve el error dominante.
+  - **Sesgo:** τ se elige y se mide sobre las mismas predicciones OOF (un parámetro, 18 746 imágenes): la ganancia de mean recall es ligeramente optimista.
+
 ### EXP-068: Entrada a 448 px (fase 3 del plan)
-- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** la mejor receta hasta el momento. EXP-067 aún no ha terminado; el fold 1 se lanza con su receta como medida de coste. Si EXP-067 no gana a EXP-066, EXP-068 se repite sobre la receta de EXP-066 · **Estado:** fold 1 enviado
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-067 (aceptado frente a EXP-066, así que el fold 1, lanzado con su receta, es válido) · **Estado:** fold 1 en ejecución (trabajo 1351949)
 - **Hipótesis:** el preentreno de DINOv3 es a resoluciones altas [R75]. A 224 px, un vehículo pequeño ocupa unos pocos parches de 16 px, y a 448 cada objeto tiene 4 veces más tokens (789 = 1 + 4 + 28², frente a 201). Más detalle por objeto debería ayudar a separar Small car, Truck, Bus y Dump truck, el error dominante. **En contra:** los recortes originales son de 224 px, así que el reescalado bicúbico no añade información, solo tokens. Si gana, será porque el modelo aprovecha mejor la escala del preentreno, no por más detalle.
 - **Cambio:** un solo factor, la resolución de entrada a la red (`input_res=448`, reescalado bicúbico dentro del modelo; CHG-047). Para que quepa en la GPU, batch 4 × acumulación de gradientes 8 = el mismo batch efectivo de 32. Es una consecuencia técnica, no un factor elegido, pero tiene dos efectos secundarios que se anotan: MixUp/CutMix mezclan dentro de micro-batches de 4, y la corrección de sesgo de Adam de Keras cuenta micro-pasos. La EMA se corrige por micro-paso.
 - **Coste medido** (`tools/probe_448.py`, trabajos 1351939 y 1351945, A100 40 GB, float32): batch 32, 16 y 8 se quedan sin memoria; con batch 4, el pico es de 27,3 GiB y el entrenamiento cuesta 1 284 s por época (224 px: 295 s), unos **12,5 h por fold** con la validación y **~62 h de GPU los 5 folds**. Primero el fold 1 (límite de 14 h); con su tiempo real se decide si se lanzan los 4 restantes.
@@ -2137,6 +2177,12 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Qué:** la CNN de la entrega 3 (EXP-043) aprende de las probabilidades suavizadas del mejor modelo de la entrega 4, además de las etiquetas [R56].
 - **Por qué:** si mejora, el conocimiento de ImageNet llega a una red que nunca lo vio. Une las entregas 3 y 4 en el informe único (DEC-021).
 - **Coste/riesgo:** hace falta predecir train con el profesor (con TTA, que no toca validación) y añadir la pérdida de destilación a `run_experiment`. **Éxito:** +≥ 1 pp de val accuracy sobre EXP-043 con la misma receta.
+
+### IDEA-030: Más épocas con la receta de EXP-067 · prioridad baja
+- **Qué:** la receta de EXP-067 con 45-60 épocas en lugar de 30 (mismo warmup; el coseno se estira).
+- **Por qué:** la mejor época de EXP-067 es la última o casi (23-30 de 30) y la de EXP-070 (DINOv2-B) es la 30 en 3 folds, con train 0,87. MixUp/CutMix suelen necesitar entrenamientos más largos [R49, R50]; DeiT entrena 300 épocas [R82].
+- **En contra:** en EXP-067, la val accuracy de las 6 últimas épocas varía menos de 0,2 pp por fold. Que la mejor época sea la última se explica sobre todo por el coseno (la lr llega a 0 al final) y por la EMA, que suaviza los últimos pasos; la curva no sigue subiendo. La ganancia esperada para DINOv3-L es pequeña (≤ 0,3 pp, estimación) y cuesta +50-100 % de GPU (~15 h más los 5 folds). Para DINOv2-B la ganancia puede ser mayor, pero EXP-071 muestra que no aporta al ensemble ni siquiera como segundo miembro.
+- **Éxito:** regla de DEC-023 frente a EXP-067.
 
 ## Decisiones (DEC)
 

@@ -1,0 +1,65 @@
+{
+ "base": "EXP-072_before",
+ "new": "EXP-072",
+ "primary": "acc",
+ "diff": {
+  "acc": 0.0,
+  "mean_recall": 0.0,
+  "min_recall": 0.0
+ },
+ "ci95": {
+  "acc": [
+   0.0,
+   0.0
+  ],
+  "mean_recall": [
+   0.0,
+   0.0
+  ],
+  "min_recall": [
+   0.0,
+   0.0
+  ]
+ },
+ "per_fold_diff": {
+  "acc": {
+   "1": 0.0,
+   "2": 0.0,
+   "3": 0.0,
+   "4": 0.0,
+   "5": 0.0
+  },
+  "mean_recall": {
+   "1": 0.0,
+   "2": 0.0,
+   "3": 0.0,
+   "4": 0.0,
+   "5": 0.0
+  },
+  "min_recall": {
+   "1": 0.0,
+   "2": 0.0,
+   "3": 0.0,
+   "4": 0.0,
+   "5": 0.0
+  }
+ },
+ "folds_improved": {
+  "acc": 0,
+  "mean_recall": 0,
+  "min_recall": 0
+ },
+ "base_oof": {
+  "acc": 0.8575696148511682,
+  "mean_recall": 0.8754004257778322,
+  "min_recall": 0.5846153846153846
+ },
+ "new_oof": {
+  "acc": 0.8575696148511682,
+  "mean_recall": 0.8754004257778322,
+  "min_recall": 0.5846153846153846
+ },
+ "agreement": 1.0,
+ "accepted": false,
+ "verdict": "not conclusive (keep the base)"
+}
