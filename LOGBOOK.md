@@ -1952,6 +1952,22 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
   - `cv_test_probs(prefix)`: media de las probabilidades de test de los 5 modelos de los folds, reconstruidos desde `experiments/configs/<prefix>.json` y su `.weights.h5`;
   - `submit_cv(exp_id, prefixes, w, tau)` (EXP-073): mismo formato de zip que EXP-065. Es código nuevo; `_submit` no se toca.
 
+### CHG-048: Borrado de los pesos que ya no se necesitan (2026-10-29)
+- **Por qué:** `experiments/models/` ocupaba 135,6 GB de la cuota de 1 TB del grupo, que no tiene copia de seguridad. Los pesos no se versionan (DEC-003). A petición del usuario («borra los pesos de los modelos que no tengan sentido mantener»).
+- **Borrados (17 ficheros, 65 GB):**
+  - EXP-066 f1-f5: línea base superada por EXP-067; quedan su OOF, sus historias y `cv/`.
+  - EXP-068 f1: descartado; quedan su OOF y su historia.
+  - EXP-070 f1-f5: no entra en el envío (EXP-071, w = 1); queda su OOF.
+  - EXP-064 (3 miembros): el ensemble de validación de la entrega 4; quedan sus métricas y matrices de confusión en `history/` y `ensembles/EXP-064_ens_bag.json`. El modelo enviado es EXP-065.
+  - EXP-060 `dinov3_l_sat` / `dinov3_l_web` y EXP-061: exploración de la entrega 4, con resultados en `history/`.
+- **Se conservan (62 GB):**
+  - EXP-067 f1-f5: modelo del envío EXP-073.
+  - EXP-065 (3): envío de la entrega 4.
+  - EXP-051: envío de la entrega 3.
+  - EXP-062: el mejor ViT único validado en el split 90/10, para análisis del informe conjunto (IDEA-028).
+  - Todos los modelos de menos de 1,5 GB (CNN propias, VGG, ResNet, Inception, ViT-B, DINOv2-B de EXP-060).
+- **Consecuencia:** los runs borrados ya no se pueden reevaluar sin reentrenarlos (sus configs siguen en `history/` y `configs/`). Ningún código vigente los carga: `ensemble_eval.py` y los `_submit` de `sweep.py` solo los usaban para EXP-048, EXP-050, EXP-051 y EXP-063-065.
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
