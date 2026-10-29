@@ -102,7 +102,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-066 | 2026-10-29 | D5 | Receta exacta de EXP-062 en validación cruzada de 5 folds (DEC-023): línea base de la entrega 5 | EXP-062 | **OOF 0,854 [0,849; 0,859] / 0,873 / 0,595**; folds 0,849–0,858 (sd 0,3 pp) | — (línea base) | `experiments/oof/EXP-066_dinov3_dp_f*`, `experiments/cv/EXP-066_dinov3_dp*` | ejecutado (línea base) |
 | EXP-067 | 2026-10-29 | D5 | Paquete de fine-tuning del ViT (AdamW + LLRD 0,85 + warmup/coseno + label smoothing + MixUp/CutMix + EMA), varios factores a la vez | EXP-066 | pendiente | — | `experiments/oof/EXP-067_dinov3_recipe_f*`, `experiments/cv/` | preparado (tests superados) |
 | EXP-068 | 2026-10-29 | D5 | La mejor receta con la entrada a 448 px (bicúbico) | EXP-067 (si gana a EXP-066) | pendiente | — | `experiments/oof/EXP-068_dinov3_448_f*` | fold 1 enviado (medida de coste) |
-| EXP-070 | 2026-10-29 | D5 | DINOv2-B con la receta de EXP-067 (LLRD 0,75, 12 bloques): segundo backbone para el ensemble | EXP-067 | pendiente | — | `experiments/oof/EXP-070_dinov2_recipe_f*` | enviado |
+| EXP-070 | 2026-10-29 | D5 | DINOv2-B con la receta de EXP-067 (LLRD 0,75, 12 bloques): segundo backbone para el ensemble | EXP-067 | OOF 0,832 [0,827; 0,838] / 0,842 / 0,523 | −2,2 pp frente a EXP-066 (no es su objetivo) | `experiments/oof/EXP-070_dinov2_recipe_f*`, `experiments/cv/EXP-070_dinov2_recipe*` | ejecutado (infraajustado: mejor época 30/30 en 3 folds) |
 
 ---
 
@@ -1349,7 +1349,13 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Objetivo:** no ganar a DINOv3, sino aportar diversidad al ensemble. En EXP-063, DINOv3 web + DINOv2-B fue el mejor par (+0,6 pp sobre DINOv3 solo).
 - **Cambio:** `arch='dinov2_b'` (86 M parámetros, 12 bloques, embeddings de posición aprendidos e interpolados a 224 px), LLRD 0,75 por bloque (plan: 0,85^24 ≈ 0,75^12 ≈ 0,02 en el bloque inferior, la misma caída total). El resto, receta de EXP-067.
 - **Se lanza antes de que termine EXP-067** porque es barato (~1,5 h por fold). Si EXP-067 no gana a EXP-066, se repite con la receta de EXP-066.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1352548..1352552, COMPLETED, 1 h 19 por fold (A100).
+- **Resultados** (OOF): accuracy **0,832** [0,827; 0,838], folds 0,827–0,838 (sd 0,5 pp); mean recall 0,842; min recall 0,523 (Truck). Recall por clase: Truck 0,52, Bus 0,71, Dump truck 0,73, Shipping container 0,79, Helipad 0,84; el resto ≥ 0,80.
+- **Lectura:**
+  - **2,2 pp por debajo de DINOv3 (EXP-066)**, como se esperaba de un modelo 3,5 veces más pequeño. También queda ~0,9 pp por debajo de su run de EXP-060 (0,841, con otro protocolo: una semilla, 1 875 imágenes y la receta de Adam).
+  - **Está infraajustado:** la mejor época es la 30 de 30 en 3 folds y train en la mejor época es 0,87. Con la regularización del paquete (MixUp/CutMix, label smoothing, drop path 0,2, EMA), 30 épocas no le bastan a DINOv2-B. No se corrige aquí: su papel es aportar diversidad en la fase 6, y cambiarle la receta sería otro experimento.
+
+
 
 ### EXP-068: Entrada a 448 px (fase 3 del plan)
 - **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** la mejor receta hasta el momento. EXP-067 aún no ha terminado; el fold 1 se lanza con su receta como medida de coste. Si EXP-067 no gana a EXP-066, EXP-068 se repite sobre la receta de EXP-066 · **Estado:** fold 1 enviado
