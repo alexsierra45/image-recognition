@@ -1096,6 +1096,36 @@ for _s in SEEDS:   # one SLURM job per member: sbatch ... slurm/run.sbatch sweep
     globals()['d4_full_s%d' % _s] = lambda s=_s: d4_full([s])
 
 
+
+# ---------------------------------------------------------------- delivery 5: 5-fold cross-validation (DEC-023)
+# Every experiment from EXP-066 on is the 5 runs '<prefix>_f1'..'_f5' on the fixed partition experiments/folds_5.json
+# (train + the old validation, 18 746 images); fold k trains with seed k, the same in every experiment (paired
+# comparisons). Weights only (CHG-045). Evaluation and comparison: tools/cv_eval.py. One SLURM job per fold.
+FOLD_IDS = [1, 2, 3, 4, 5]
+CONFIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'experiments', 'configs')
+
+
+def cv_runs(prefix, exp_id, change, cfg, folds=FOLD_IDS, notes=''):
+    """The CV runs of one experiment; its full configuration (all keys; fold and seed set per run) -> experiments/configs/."""
+    import json
+    cfg = merge_cfg(cfg, save='weights')
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    with open(os.path.join(CONFIG_DIR, prefix + '.json'), 'w') as ofs:
+        json.dump({'prefix': prefix, 'exp_id': exp_id, 'change': change, 'folds': 'experiments/folds_5.json',
+                   'seed': 'fold k -> seed k', 'config': dict(DEFAULT_CFG, **cfg)}, ofs, indent=1, sort_keys=True)
+    for k in folds:
+        run_isolated('%s_f%d' % (prefix, k), exp_id, 'd5', change, merge_cfg(cfg, fold=k, seed=k), notes)
+
+
+def cv66(folds=FOLD_IDS):
+    # EXP-066: the exact recipe of EXP-062 (D4_FINAL: DINOv3-L web, drop path 0.2, Adam lr 3e-5, plateau, monitor
+    # val_accuracy) on the 5 folds: the baseline of delivery 5
+    cv_runs('EXP-066_dinov3_dp', 'EXP-066', 'EXP-062 recipe, 5-fold CV (baseline of delivery 5)', D4_FINAL, folds)
+
+
+for _k in FOLD_IDS:   # sbatch ... slurm/run.sbatch sweep.py cv66_f1
+    globals()['cv66_f%d' % _k] = lambda k=_k: cv66([k])
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.

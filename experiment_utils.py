@@ -3,7 +3,9 @@
 Outputs per run (id = '<EXP-###>_<variant>'):
   experiments/experiments.csv          one summary row
   experiments/history/<id>.json        per-epoch history, config, per-class recall, confusion matrix
-  experiments/models/<id>.keras        best checkpoint (not versioned)
+  experiments/models/<id>.keras        best checkpoint (not versioned); <id>.weights.h5 with cfg save='weights' (CHG-045)
+  experiments/oof/<id>_probs.npy       with cfg fold (5-fold CV, DEC-023): validation probabilities of the best epoch,
+  experiments/oof/<id>_idx.npy         and their image indices (out-of-fold predictions)
 """
 import contextlib
 import copy
@@ -34,12 +36,16 @@ EXP_DIR = os.path.join(ROOT, 'experiments')
 CSV_PATH = os.path.join(EXP_DIR, 'experiments.csv')
 HISTORY_DIR = os.path.join(EXP_DIR, 'history')
 MODELS_DIR = os.path.join(EXP_DIR, 'models')
+OOF_DIR = os.path.join(EXP_DIR, 'oof')
+FOLDS_PATH = os.path.join(EXP_DIR, 'folds_5.json')
 CSV_FIELDS = ['id', 'exp_id', 'phase', 'change', 'params', 'actual_epochs', 'best_epoch', 'train_acc', 'train_mean_recall',
               'val_acc', 'val_loss', 'mean_recall', 'min_recall', 'time_s', 's_per_epoch', 'notes', 'config']
 
 DEFAULT_CFG = {
     # data
     'res': 224, 'stratify': True, 'seed': 1,
+    'fold': None,             # None: the fixed 90/10 split | k in 1..5: fold k of folds_5.json is the validation (DEC-023)
+    'save': 'keras',          # 'keras' (whole model + optimizer) | 'weights' (.weights.h5 only, ~4x smaller: CHG-045)
     # model
     'arch': 'mlp',            # 'mlp' (deliveries 1-2) | 'cnn' (own CNN) | 'vgg16_bn' | architectures.KNOWN | architectures.HUB (ViT)
     'norm': 'raw',            # 'raw' (pixels in [0, 255]) | 'scale' (Rescaling 1/255) | 'standardize' (per-channel train mean/std)
@@ -101,13 +107,25 @@ def merge_cfg(base, **changes):
     return cfg
 
 
-def get_data(res, stratify=True):
-    """Cached arrays and split. res < 224 is loaded into RAM; 224 (2.8 GB) stays memory-mapped."""
-    key = (res, stratify)
+def load_folds():
+    """Validation indices of each of the 5 stratified folds over the 18 746 images (fold k -> folds[k - 1])."""
+    with open(FOLDS_PATH) as ifs:
+        return [np.asarray(f) for f in json.load(ifs)['folds']]
+
+
+def get_data(res, stratify=True, fold=None):
+    """Cached arrays and split. res < 224 is loaded into RAM; 224 (2.8 GB) stays memory-mapped.
+    fold k (1..5): train on the other 4 folds of folds_5.json, validate on fold k (DEC-023)."""
+    key = (res, stratify, fold)
     if key not in _DATA:
-        x = load_cache('train', res, mmap=(res == 224))
+        x = load_cache('train', res, mmap=(res >= 224))
         _, y = load_train_annotations()
-        tr, va = split_indices(y, stratify=stratify)
+        if fold is None:
+            tr, va = split_indices(y, stratify=stratify)
+        else:
+            folds = load_folds()
+            va = np.sort(folds[fold - 1])
+            tr = np.sort(np.concatenate([f for i, f in enumerate(folds) if i != fold - 1]))
         _DATA[key] = {'x': x, 'y': y, 'train': np.asarray(tr), 'valid': np.asarray(va)}
     return _DATA[key]
 
@@ -484,6 +502,13 @@ def group_labels(y, class_map):
     return m[np.asarray(y)], keep + [other]
 
 
+def slurm_info():
+    """SLURM job id and GPU of this run (evidence for the logbook; None outside SLURM / without GPU)."""
+    gpus = tf.config.list_physical_devices('GPU')
+    name = tf.config.experimental.get_device_details(gpus[0]).get('device_name') if gpus else None
+    return {'job_id': os.environ.get('SLURM_JOB_ID'), 'node': os.environ.get('SLURMD_NODENAME'), 'gpu': name}
+
+
 def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     """Train one configuration, select the best epoch on validation (cfg['monitor']), log everything."""
     cfg = merge_cfg(DEFAULT_CFG, **cfg)
@@ -492,7 +517,7 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     keras.backend.clear_session()
     keras.mixed_precision.set_global_policy(cfg['precision'])
     keras.utils.set_random_seed(cfg['seed'])  # python, numpy and TF seeds
-    data = get_data(cfg['res'], cfg['stratify'])
+    data = get_data(cfg['res'], cfg['stratify'], cfg['fold'])
     x, y, tr, va = data['x'], data['y'], data['train'], data['valid']
     class_names = CLASS_NAMES
     if cfg['class_map']:   # specialist: grouped labels, same images and split (IDEA-021)
@@ -522,9 +547,11 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
 
     mon = cfg['monitor']
     mode = 'min' if mon == 'val_loss' else 'max'
-    model_path = os.path.join(MODELS_DIR, run_id + '.keras')
+    weights_only = cfg['save'] == 'weights'
+    model_path = os.path.join(MODELS_DIR, run_id + ('.weights.h5' if weights_only else '.keras'))
     callbacks = [EpochMetrics(x, y, va, cfg['eval_batch_size']), EpochLR(cfg),
-                 keras.callbacks.ModelCheckpoint(model_path, monitor=mon, mode=mode, save_best_only=not cfg['train_on_all']),
+                 keras.callbacks.ModelCheckpoint(model_path, monitor=mon, mode=mode, save_best_only=not cfg['train_on_all'],
+                                                 save_weights_only=weights_only),
                  keras.callbacks.TerminateOnNaN()]
     if not cfg['train_on_all']:   # with train_on_all there is no held-out data: fixed epochs, the last one is kept
         callbacks.insert(3, keras.callbacks.EarlyStopping(mon, mode=mode, patience=cfg['es_patience']))
@@ -542,7 +569,12 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
 
     if os.path.exists(model_path):
         model.load_weights(model_path)
-    val = classification_metrics(y[va], predict_probs(model, x, va, cfg['eval_batch_size']))
+    val_probs = predict_probs(model, x, va, cfg['eval_batch_size'])
+    val = classification_metrics(y[va], val_probs)
+    if cfg['fold'] is not None:   # out-of-fold predictions of the selected epoch (tools/cv_eval.py)
+        os.makedirs(OOF_DIR, exist_ok=True)
+        np.save(os.path.join(OOF_DIR, run_id + '_probs.npy'), val_probs.astype(np.float32))
+        np.save(os.path.join(OOF_DIR, run_id + '_idx.npy'), np.asarray(va))
     full_tr = data['train']   # the whole training split, also with bootstrap (the gap stays comparable)
     trn = classification_metrics(y[full_tr], predict_probs(model, x, full_tr, cfg['eval_batch_size']))
     val['inactive_units'] = inactive_units(model, x, va)
@@ -557,7 +589,7 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     with open(os.path.join(HISTORY_DIR, run_id + '.json'), 'w') as ofs:
         json.dump({'id': run_id, 'exp_id': exp_id, 'phase': phase, 'change': change, 'config': cfg, 'history': hist,
                    'best_epoch': best + 1, 'val': val, 'train': {k: trn[k] for k in ('acc', 'mean_recall', 'recall', 'loss')},
-                   'class_names': class_names}, ofs, indent=1)
+                   'class_names': class_names, 'slurm': slurm_info()}, ofs, indent=1)
     with csv_lock():   # ISS-016: several SLURM jobs may finish at once; the read-modify-write must not interleave
         rows = []
         if os.path.exists(CSV_PATH):

@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 4 (2026-10-28):** fine-tuning de 13 backbones + regularización + ensembles (EXP-055..063, 1 semilla). Mejor modelo único: DINOv3-L web con stochastic depth 0,2, 0,857 / 0,880 (EXP-062). **Modelo de la entrega 4: bagging de 3 de esos modelos (EXP-064, 0,857 / 0,879 en validación, empate con EXP-062)**, reentrenado con train + validación → `submissions/EXP-065/prediction.zip` (verificado). Siguiente: subir el zip, el notebook de la entrega 4 y el informe conjunto 3+4 (`make bundle D=03_04`), etiqueta `delivery-04` |
+| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Fase 1: EXP-066 (receta de EXP-062 en 5 folds, línea base) enviado. Después: paquete de fine-tuning del ViT (EXP-067), 448 px (EXP-068), DINOv2-B (EXP-070), ajustes post-hoc (EXP-071/072) y envío con los modelos de los folds (EXP-073). Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065); faltan su notebook y el informe conjunto 3+4 |
 
 ## Índice de experimentos
 
@@ -99,6 +99,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-063 | 2026-10-28 | D4 | Ensembles de los modelos con fine-tuning + TTA rot90_shift4 (solo validación) | EXP-060_dinov3_l_web | DINOv3 web + TTA 0,852 / 0,865; **DINOv3 web + DINOv2-B 0,859 / 0,881**; 10 modelos 0,857 / 0,877 | TTA −0,1 pp; ensemble de 2 +0,6 pp | `experiments/ensembles/EXP-063_*.json` | ejecutado |
 | EXP-064 | 2026-10-28 | D4 | Bagging de la receta de EXP-062 (DINOv3-L web, stochastic depth 0,2): 3 miembros, cada uno con su muestra bootstrap y su semilla | EXP-062 | **0,857 / 0,879 / 0,570** (miembros 0,837–0,849) | empate: +0,05 pp acc, −0,2 pp mean recall, −2,7 pp min recall | `experiments.csv`, `experiments/ensembles/EXP-064_ens_bag.json` | ejecutado (modelo de la entrega 4) |
 | EXP-065 | 2026-10-28 | D4 | Los 3 miembros de EXP-064 reentrenados con bootstrap de train + validación; `prediction.zip` de la entrega 4 | EXP-064 | — (sin validación; solo la nota del challenge) | — | `submissions/EXP-065/` | ejecutado (zip verificado; nota pendiente) |
+| EXP-066 | 2026-10-29 | D5 | Receta exacta de EXP-062 en validación cruzada de 5 folds (DEC-023): línea base de la entrega 5 | EXP-062 | pendiente | — | `experiments/oof/EXP-066_dinov3_dp_f*`, `experiments/cv/` | enviado |
 
 ---
 
@@ -1294,6 +1295,15 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Ejecución:** trabajos 1351440..1351442 (1 h 02, 1 h 54 y 2 h 27; 9, 17 y 22 épocas, las mejores de cada miembro de EXP-064) y 1351443 (predicción, 3 min), todos COMPLETED con exit 0.
 - **Resultados:** `submissions/EXP-065/prediction.zip` (`prediction.json` con `images` y `annotations`, 2 365 de cada, mismos ids y mismo orden que EXP-051), probabilidades en `experiments/ensembles/EXP-065_test_probs.npz`. Coincide con la predicción de EXP-051 (entrega 3) en el 86,6 % de las imágenes del test. Las 13 clases aparecen (Small car 433 … Helipad 13). Nota del challenge: pendiente (la sube el usuario).
 
+### EXP-066: La receta de EXP-062 en 5 folds (línea base de la entrega 5)
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 (plan del usuario, fase 1) · **Base:** EXP-062 (0,857 / 0,880 / 0,597 en el split 90/10, una semilla) · **Estado:** enviado (`sweep.py cv66_f1..f5`, un trabajo por fold)
+- **Hipótesis:** con 3 750 imágenes de validación por fold y las 18 746 en OOF, el error estándar de la accuracy baja de ~0,8 pp (1 875 imágenes) a ~0,26 pp, y las comparaciones pareadas con la misma partición deberían detectar diferencias de 0,5-1 pp [R77, R9]. La accuracy OOF debería rondar 0,85: cada fold entrena con 14 997 imágenes, un 11 % menos que EXP-062.
+- **Cambio:** solo el protocolo (DEC-023). Receta `D4_FINAL` sin tocar: DINOv3-L web, 224 px, drop path 0,2, Adam (AMSGrad, β1 0,95, clipnorm 1) con lr 3e-5, `ReduceLROnPlateau` y EarlyStopping sobre `val_accuracy` del fold, batch 32, rotaciones + desplazamientos de 7 px, float32. Fold k con semilla k. Se guardan solo los pesos (CHG-045), sin efecto en el entrenamiento.
+- **Configuración:** `experiments/configs/EXP-066_dinov3_dp.json`.
+- **Comprobación prevista:** si la accuracy OOF se aleja más de ~1,5 pp de 0,85, parar y avisar (plan, fase 1).
+- **Coste:** 5 trabajos de ~2-3 h (A100); límite de 6 h por trabajo.
+- **Resultados:** pendiente.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -1766,6 +1776,23 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 - `sweep.py`: la predicción del test y el zip de `submit_full` (EXP-051) pasan a `_submit(exp_id, runs, res, tta)`, que también usa `submit_d4` (EXP-065). Para EXP-051 hace lo mismo que antes: mismos modelos, TTA `rot90_shift4`, mismo formato y mismas rutas.
 - Funciones nuevas: `d4_bag_s1..s3` y `eval_d4_bag` (EXP-064), `d4_full_s1..s3` y `submit_d4` (EXP-065).
 
+### CHG-045: Validación cruzada de 5 folds, OOF y pesos solos (2026-10-29)
+- `tools/make_folds.py` → `experiments/folds_5.json` (versionado): `StratifiedKFold(5, shuffle=True, random_state=2026)` sobre las 18 746 imágenes, en el orden de `load_train_annotations`. Folds de 3 749-3 750 imágenes, 22-23 Helipad cada uno. El script se niega a sobrescribir el archivo.
+- `experiment_utils.py`, claves nuevas con valores por defecto que dejan igual los runs anteriores:
+  - `fold` (None = el split 90/10 de siempre; k = el fold k es la validación). `get_data(res, stratify, fold)`.
+  - `save` ('keras' = como antes; 'weights' = `.weights.h5`, ~1,2 GB en vez de ~4,6 GB por DINOv3-L, porque no guarda el estado del optimizador).
+  - Con `fold`, las probabilidades de validación de la época elegida → `experiments/oof/<run>_probs.npy` e `_idx.npy`.
+  - El historial guarda `slurm` (job id, nodo, GPU).
+  - La caché de 448 px también se abre con memmap (`res >= 224`; antes `== 224`, sin efecto en los runs anteriores).
+- `tools/cv_eval.py`:
+  - métricas OOF y por fold;
+  - IC al 95 % por bootstrap de imágenes (2 000 remuestreos) [R78];
+  - matriz de confusión en CSV y PNG (`experiments/cv/`);
+  - comparación pareada: diferencia por fold, folds que mejoran, IC bootstrap pareado de la diferencia OOF;
+  - la regla de decisión de DEC-023. `PRIMARY = 'acc'`.
+- `sweep.py`: `cv_runs(prefix, ...)` (5 runs `<prefix>_f1..f5`, config completa en `experiments/configs/<prefix>.json`) y `cv66_f1..f5`.
+- Probado en CPU: `cv_eval` con OOF sintéticas, y un run mínimo (CNN de 32 px, 1 época, fold 3) con salidas redirigidas al scratchpad. Escribe `T_f3.weights.h5` y las OOF (3 749 × 13), sin intersección entre train y validación.
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
@@ -2173,6 +2200,21 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **Sin repetir nada desde cero:** cada modelo preentrenado se compara con la media ± desviación de su arquitectura en EXP-043/044/045.
 - **Enfoque de la entrega (petición del usuario, menos esquemático):** el hilo es un espectro de transferencia, de cero entrenamiento (CLIP, EXP-054) a features congeladas (EXP-052) y fine-tuning (IDEA-023), con ideas que atacan el error dominante (IDEA-025) y unen las dos entregas (IDEA-029).
 
+### DEC-023: Entrega 5 con validación cruzada de 5 folds y regla de decisión pareada (2026-10-29)
+**Decisión del usuario** (plan de la entrega 5, fases 0-7, con autorización para avanzar con todas las fases).
+- **Por qué:** con una semilla y 1 875 imágenes de validación, el ruido es de ~0,7-0,8 pp y el min recall depende de ~11 Helipad. No se ven mejoras de ~1 pp. Con 5 folds, todas las imágenes tienen una predicción OOF y las comparaciones son pareadas (misma partición, misma semilla por fold) [R77, R9].
+- **Protocolo:**
+  - partición fija `experiments/folds_5.json` para todos los experimentos desde EXP-066;
+  - fold k con semilla k;
+  - métrica principal: **accuracy** (la del challenge); mean recall y min recall, secundarias.
+- **Regla de decisión:** un cambio se acepta si la accuracy OOF mejora y (el IC bootstrap al 95 % de la diferencia pareada excluye el 0, o mejora en ≥ 4 de los 5 folds). Si no, es «no concluyente» y se queda la versión anterior.
+- **Sesgo conocido:** la época se elige con el mismo fold con el que se mide, así que las OOF son algo optimistas. Es igual en todos los experimentos, y la comparación pareada sigue siendo justa.
+- **Opciones de la fase 0, tomadas por mí y sin objeción del usuario:**
+  - guardar solo los pesos (CHG-045), por la cuota de 1 TB del grupo;
+  - en la fase 2, excluir del weight decay también los parámetros 1-D de LayerScale, como hace timm con todos los parámetros 1-D;
+  - la fase 4 se salta: los recortes no conservan la caja original (bbox siempre [0, 0, 224, 224], TIF sin georreferencia) y sus ids no coinciden con ninguno de `xview_detection`.
+- **El test** solo se carga en la fase 7, para el zip (DEC-020).
+
 ## Referencias externas
 
 - **[R1]** LeCun, Bottou, Orr, Müller (1998). *Efficient BackProp*. En *Neural Networks: Tricks of the Trade*, Springer.
@@ -2253,6 +2295,8 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **[R76]** Huang, Sun, Liu, Sedra, Weinberger (2016). *Deep Networks with Stochastic Depth*. ECCV. (saltar bloques residuales al azar; tasa lineal con la profundidad)
 
 ---
+- **[R77]** Kohavi (1995). *A Study of Cross-Validation and Bootstrap for Accuracy Estimation and Model Selection*. IJCAI. (validación cruzada estratificada de 10 o 5 folds)
+- **[R78]** Efron, Tibshirani (1993). *An Introduction to the Bootstrap*. Chapman & Hall. (intervalos por percentiles)
 
 ## Plantillas
 
