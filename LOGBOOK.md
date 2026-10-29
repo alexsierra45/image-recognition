@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 81,65 % con el ensemble de EXP-048 reentrenado con train + validación (EXP-051)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Hechos: EXP-066 (línea base, OOF 0,854), **EXP-067 aceptado (OOF 0,858, +0,37 pp [+0,01; +0,71])**, EXP-070 (DINOv2-B, 0,832), EXP-071 (w = 1: sin ensemble) y EXP-072 (τ = 0: el ajuste baja la accuracy). EXP-068 a 448 px descartado tras el fold 1 (+0,13 pp, no concluyente, coste ×4,2). En marcha: EXP-073 (zip con los 5 modelos de los folds de EXP-067); después, verificarlo y el resumen final. Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065); faltan su notebook y el informe conjunto 3+4 |
+| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Hechos: EXP-066 (línea base, OOF 0,854), **EXP-067 aceptado (OOF 0,858, +0,37 pp [+0,01; +0,71])**, EXP-070 (DINOv2-B, 0,832), EXP-071 (w = 1: sin ensemble) y EXP-072 (τ = 0: el ajuste baja la accuracy). EXP-068 a 448 px descartado tras el fold 1 (+0,13 pp, no concluyente, coste ×4,2). **EXP-073: zip verificado en `submissions/EXP-073/` (93,7 % de concordancia con EXP-065), a falta de que el usuario lo revise y lo envíe.** Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065); faltan su notebook y el informe conjunto 3+4 |
 
 ## Índice de experimentos
 
@@ -104,7 +104,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-068 | 2026-10-29 | D5 | La mejor receta con la entrada a 448 px (bicúbico) | EXP-067 | fold 1: 0,857 / 0,871 / 0,586 | fold 1: +0,13 pp [−0,45; +0,77], no concluyente; folds 2-5 no se lanzan (coste ×4,2) | `experiments/oof/EXP-068_dinov3_448_f1_*` | descartado (solo fold 1) |
 | EXP-070 | 2026-10-29 | D5 | DINOv2-B con la receta de EXP-067 (LLRD 0,75, 12 bloques): segundo backbone para el ensemble | EXP-067 | OOF 0,832 [0,827; 0,838] / 0,842 / 0,523 | −2,2 pp frente a EXP-066 (no es su objetivo) | `experiments/oof/EXP-070_dinov2_recipe_f*`, `experiments/cv/EXP-070_dinov2_recipe*` | ejecutado (infraajustado: mejor época 30/30 en 3 folds) |
 | EXP-071 | 2026-10-29 | D5 | Peso w del ensemble DINOv3 (EXP-067) + DINOv2-B (EXP-070) sobre OOF, w ∈ {0; 0,1; …; 1} | EXP-067 | w = 1,0: 0,858 / 0,875 / 0,585 (= EXP-067) | ninguna: DINOv2-B no aporta (w 0,9: 0,8576 también) | `experiments/cv/EXP-071_search.json` | ejecutado (sin ensemble) |
-| EXP-073 | 2026-10-29 | D5 | Envío: media de los 5 modelos de los folds de EXP-067, sin reentrenar | EXP-067 | — (sin validación propia: OOF de EXP-067, 0,858) | — | `submissions/EXP-073/` | enviado |
+| EXP-073 | 2026-10-29 | D5 | Envío: media de los 5 modelos de los folds de EXP-067, sin reentrenar | EXP-067 | — (sin validación propia: OOF de EXP-067, 0,858) | — | `submissions/EXP-073/` | ejecutado (zip verificado; nota pendiente) |
 | EXP-072 | 2026-10-29 | D5 | Ajuste de logits log p − τ·log prior sobre EXP-071 (w = 1), τ ∈ [0; 1] | EXP-071 | τ = 0 (= EXP-067) | todo τ > 0 baja la accuracy; mejor mean recall +0,45 pp con τ 0,55 a costa de −0,26 pp de accuracy | `experiments/cv/EXP-072_search.json` | ejecutado (no se aplica) |
 
 ---
@@ -1399,10 +1399,16 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **Sesgo:** τ se elige y se mide sobre las mismas predicciones OOF (un parámetro, 18 746 imágenes): la ganancia de mean recall es ligeramente optimista.
 
 ### EXP-073: Envío de la entrega 5 con los 5 modelos de los folds de EXP-067 (fase 7 del plan)
-- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-067 (w = 1 por EXP-071, τ = 0 por EXP-072, 224 px por EXP-068) · **Estado:** enviado
+- **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-067 (w = 1 por EXP-071, τ = 0 por EXP-072, 224 px por EXP-068) · **Estado:** ejecutado (zip verificado)
 - **Cambio:** sin reentrenar. Media de las probabilidades de test de los 5 modelos de los folds (cada uno entrenado con el 80 % de las imágenes etiquetadas), argmax, `submissions/EXP-073/prediction.zip` en el formato de EXP-065 (`sweep.py sub73`, `submit_cv` de CHG-047). Es el primer uso del test en la entrega 5, y solo para generar el zip (DEC-020).
 - **Comprobaciones previstas:** 2 365 predicciones, solo las 13 clases, concordancia con EXP-065 (entrega 4) y EXP-051 (entrega 3).
-- **Resultados:** pendiente.
+- **Ejecución:** trabajo 1353662 (L40S, commit `915e41d`), COMPLETED en 2 min 58 s; predijo los 5 folds sin errores.
+- **Resultados (verificación del zip, no del modelo):**
+  - `submissions/EXP-073/prediction.zip` contiene solo `prediction.json`, con 2 365 anotaciones de 2 365 imágenes distintas. Las etiquetas pertenecen a las 13 clases y aparecen todas.
+  - Probabilidades (`experiments/ensembles/EXP-073_test_probs.npz`): sin NaN y suman 1.
+  - **Concordancia: 93,7 % con EXP-065 (entrega 4) y 87,5 % con EXP-051 (entrega 3).** Es coherente con lo esperado: el modelo es de la misma familia que el de la entrega 4 y la diferencia en OOF es pequeña.
+  - Según DEC-020, la distribución de clases predichas en test no se analiza.
+- **Pendiente:** la nota del challenge (el usuario revisa el zip y decide si lo envía).
 
 ### EXP-068: Entrada a 448 px (fase 3 del plan)
 - **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-067 (aceptado frente a EXP-066, así que el fold 1, lanzado con su receta, es válido) · **Estado:** fold 1 ejecutado; folds 2-5 no se lanzan
