@@ -1836,6 +1836,20 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
   - **Schedule:** pico 5e-5 al final de la época 2 y ~0 al final.
 - `sweep.py`: `D5_VIT` y `cv67_f1..f5`.
 
+### CHG-047: Entrada a 448 px, sondeo de memoria, ajustes post-hoc y envío desde los folds (2026-10-29)
+- `experiment_utils.py`:
+  - clave `input_res` (EXP-068): reescalado bicúbico dentro del modelo, en GPU y recortado a [0, 255], antes de la normalización del backbone. La caché, las aumentaciones (desplazamientos de 7 px a 224, es decir, 14 px a 448) y los datos siguen a 224. Así no hace falta una caché de 11 GB a 448, y lo único que cambia es la resolución que ve la red.
+  - Con `grad_accum`, la EMA usa decay^(1/accum). Keras actualiza la EMA en cada micro-paso, incluidos los que no cambian los pesos, así que se mantiene el horizonte de ~1 000 actualizaciones reales.
+  - Conocido y sin corregir: con acumulación, la corrección de sesgo de Adam de Keras cuenta micro-pasos, lo que amortigua solo las primeras actualizaciones.
+- `tools/probe_448.py`: memoria pico y s/paso de DINOv3-L con la receta de EXP-067 a 224 (batch 32) y a 448 (batch 32 / 16 / 8 con acumulación hasta 32). Cada configuración corre en un proceso aparte, para que un OOM no afecte a la siguiente.
+- `tools/cv_ensemble.py` (fase 6):
+  - EXP-071: peso w ∈ {0; 0,1; …; 1} del promedio de probabilidades OOF;
+  - EXP-072: ajuste de logits log p − τ·log prior, τ ∈ {0; 0,05; …; 1}. Con la métrica principal `acc`, solo se acepta un τ que no baje la accuracy OOF; los empates se resuelven por mean recall [R51].
+  - Probado con OOF sintéticas.
+- `sweep.py`:
+  - `cv_test_probs(prefix)`: media de las probabilidades de test de los 5 modelos de los folds, reconstruidos desde `experiments/configs/<prefix>.json` y su `.weights.h5`;
+  - `submit_cv(exp_id, prefixes, w, tau)` (EXP-073): mismo formato de zip que EXP-065. Es código nuevo; `_submit` no se toca.
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)

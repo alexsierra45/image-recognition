@@ -98,6 +98,8 @@ DEFAULT_CFG = {
     # block), ema (EMA decay of the weights, validation with the EMA weights) and grad_accum; schedule 'warmup_cosine_step'
     # = per-step linear warmup of warmup_epochs, then cosine to 0 at the end of `epochs`
     'mix_prob': 1.0, 'cutmix_alpha': 1.0,
+    'input_res': None,        # EXP-068: the network sees the image bicubic-resized to this size inside the model (the data,
+                              # augmentation and cache stay at `res`); None = `res`
 }
 
 _DATA = {}
@@ -375,7 +377,10 @@ def build_model(cfg, data, n_classes=NUM_CLASSES):
     elif cfg['arch'] == 'vgg16_bn':
         x = architectures.vgg16_bn(x, cfg)
     elif cfg['arch'] in architectures.HUB:
-        x = architectures.hub(cfg['arch'], x, r, cfg['bn_mode'], cfg['drop_path'])
+        if cfg['input_res'] and cfg['input_res'] != r:   # EXP-068: bicubic upsampling on the GPU, clipped to the pixel range
+            x = layers.Resizing(cfg['input_res'], cfg['input_res'], interpolation='bicubic')(x)
+            x = layers.Lambda(lambda t: keras.ops.clip(t, 0.0, 255.0))(x)
+        x = architectures.hub(cfg['arch'], x, cfg['input_res'] or r, cfg['bn_mode'], cfg['drop_path'])
     else:
         x = architectures.known(cfg['arch'], x, r // cfg['pool'] if cfg['pool'] > 1 else r, cfg['weights'], cfg['bn_mode'])
     if cfg['head_dropout']:
@@ -484,6 +489,8 @@ def build_optimizer(o):
     name = o['name']
     if name == 'adamw_llrd':   # EXP-067
         ema = o.get('ema') or 0.0
+        if ema and o.get('grad_accum'):   # Keras updates the EMA at every micro-step: same horizon in real updates (EXP-068)
+            ema = ema ** (1.0 / o['grad_accum'])
         return LayerwiseAdamW(llrd=o.get('llrd', 1.0), learning_rate=o['lr'], weight_decay=o['weight_decay'],
                               beta_1=o['beta_1'], beta_2=o['beta_2'], epsilon=o['epsilon'], amsgrad=o['amsgrad'],
                               clipnorm=clip, use_ema=bool(ema), ema_momentum=ema or 0.99,

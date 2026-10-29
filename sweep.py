@@ -1146,6 +1146,51 @@ def cv67(folds=FOLD_IDS):
 for _k in FOLD_IDS:
     globals()['cv67_f%d' % _k] = lambda k=_k: cv67([k])
 
+
+def cv_test_probs(prefix, folds=FOLD_IDS):
+    """Mean test probabilities of the 5 fold models of a CV experiment (plan, phase 7: no retraining on all the data; each
+    model saw 80 % of the images and is validated). Rebuilt from experiments/configs/<prefix>.json + its .weights.h5."""
+    import json
+    import keras
+    from experiment_utils import DEFAULT_CFG, MODELS_DIR, build_model, predict_probs
+    from xview_data import load_cache
+    cfg = json.load(open(os.path.join(CONFIG_DIR, prefix + '.json')))['config']
+    x_test = load_cache('test', cfg['res'])
+    probs = []
+    for k in folds:
+        keras.backend.clear_session()
+        model = build_model(merge_cfg(DEFAULT_CFG, **cfg), None)
+        model.load_weights(os.path.join(MODELS_DIR, '%s_f%d.weights.h5' % (prefix, k)))
+        probs.append(predict_probs(model, x_test, np.arange(len(x_test)), cfg['eval_batch_size']))
+        print('predicted %s_f%d' % (prefix, k), flush=True)
+    return np.mean(probs, 0)
+
+
+def submit_cv(exp_id, prefixes, w, tau):
+    """EXP-073: p = w * p_a + (1 - w) * p_b (fold-averaged test probabilities), logit adjustment tau with the class prior of
+    the 18 746 labelled images, argmax -> submissions/<exp_id>/prediction.zip, same format as EXP-065. Writes the agreement
+    with the earlier submissions; the test probabilities are not analysed (DEC-020)."""
+    import json
+    import zipfile
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
+    import cv_ensemble
+    from experiment_utils import EXP_DIR
+    from xview_data import CLASS_NAMES, ROOT, list_test_files, load_train_annotations
+    parts = [cv_test_probs(p) for p in prefixes]
+    p = parts[0] if len(parts) == 1 else cv_ensemble.mix(parts[0], parts[1], w)
+    p = cv_ensemble.adjust(p, tau, cv_ensemble.log_prior(load_train_annotations()[1]))
+    pos = {f: i for i, f in enumerate(list_test_files())}
+    base = json.load(open(os.path.join(ROOT, 'prediction.json')))
+    for a in base['annotations'].values():
+        a['category_id'] = CLASS_NAMES[int(np.argmax(p[pos[a['image_id']]]))]
+    d = os.path.join(ROOT, 'submissions', exp_id)
+    os.makedirs(d, exist_ok=True)
+    json.dump(base, open(os.path.join(d, 'prediction.json'), 'w'))
+    with zipfile.ZipFile(os.path.join(d, 'prediction.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
+        z.write(os.path.join(d, 'prediction.json'), arcname='prediction.json')
+    np.savez(os.path.join(EXP_DIR, 'ensembles', exp_id + '_test_probs.npz'), test=p, **{q: r for q, r in zip(prefixes, parts)})
+    print('submission ->', os.path.join(d, 'prediction.zip'), flush=True)
+
 def magerit_ref():
     # CHG-029: EXP-035_shift2 (seed 1, run on WSL / RTX 4050) repeated unchanged on Magerit, to measure the drift that
     # the new GPU and software (numpy 2.5, Python 3.13) introduce before comparing new runs with the old ones.
