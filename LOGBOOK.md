@@ -2226,6 +2226,42 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 
 ## Decisiones (DEC)
 
+
+### IDEA-031: Cabeza sobre CLS + media de los parches, con el backbone de EXP-067 congelado · descartada por el usuario antes de ejecutarla (2026-10-30)
+- **Qué:** con cada modelo de fold de EXP-067 congelado, extraer el token CLS y la media de los 196 tokens de parche (sin los 4 de registro), concatenarlos (2 × 1 024) y entrenar una cabeza lineal nueva con el train del fold. Se evalúa en el fold de validación → OOF.
+- **Control obligatorio:** la misma cabeza reentrenada solo con el CLS. Sin él, la comparación con EXP-067 mezcla dos factores: reentrenar la cabeza y añadir la media de los parches.
+- **Por qué:** las evaluaciones lineales de DINOv2 concatenan el CLS con la media de los parches [R-pendiente: Oquab et al. 2023, verificar la sección antes de citar]. La media resume el objeto entero; el CLS puede centrarse en lo más discriminativo.
+- **En contra:** el backbone se ajustó para el CLS, y los parches no recibieron gradiente directo de la tarea. Además, la cabeza se entrena con features de imágenes que el backbone ya memorizó (train 0,92), más separables que las de validación.
+- **Coste:** solo inferencia (~3 min por fold para 18 746 imágenes) + regresión logística. **Éxito:** regla de DEC-023 frente al control de solo CLS.
+
+### IDEA-032: TTA D4 (4 rotaciones × 2 reflexiones) sobre EXP-067 · descartada por el usuario antes de ejecutarla (2026-10-30)
+- **Qué:** media de las 8 vistas del grupo diedro D4 en la predicción de cada fold de validación → OOF completo.
+- **Por qué:** una imagen aérea no tiene orientación privilegiada, así que las 8 vistas son igual de válidas [R8 §7.11].
+- **En contra:** EXP-067 entrenó con `rot90` (sin reflexiones), así que ya es casi invariante a las 4 rotaciones. En la entrega 4, la TTA `rot90_shift4` sobre DINOv3 dio −0,1 pp (EXP-063). Se espera ≈ 0.
+- **Coste:** 8 vistas × 3 750 imágenes por fold, ~5 min por fold.
+
+### IDEA-033: Inferencia a 320 px con los modelos de EXP-067, sin reentrenar · descartada por el usuario antes de ejecutarla (2026-10-30)
+- **Qué:** reescalado bicúbico a 320 px dentro del modelo (CHG-047). Los pesos cargan igual porque DINOv3 usa RoPE, sin embeddings de posición aprendidos.
+- **En contra:** FixRes [R-pendiente: Touvron et al. 2019, verificar] muestra que probar a más resolución ayuda cuando el entrenamiento usa RandomResizedCrop, que hace ver los objetos más grandes de lo que se ven en test. EXP-067 no tiene augmentation de escala: a 320 px los objetos se verían 1,43 veces más grandes que en entrenamiento. Se espera una bajada. El reescalado no añade información, y EXP-068, reentrenado a 448, solo dio +0,13 pp en el fold 1.
+- **Coste:** ~2,2 veces la inferencia a 224 px; minutos.
+
+### IDEA-034: Ensemble de EXP-067 con modelos de familias distintas · descartada por el usuario antes de ejecutarla (2026-10-30)
+- **Qué:** promedio ponderado de EXP-067 con otro modelo que se equivoque en imágenes distintas.
+- **Limitaciones:**
+  1. EXP-060 no es un modelo de validación cruzada: solo tiene validación limpia en las 1 875 imágenes del split 90/10, con un IC de ±1,6 pp que no detecta ganancias de menos de 1 pp.
+  2. Los pesos de EXP-060 DINOv3-L web y sat se borraron (CHG-048). Quedan ViT-B/16 y DINOv2-B de EXP-060, EXP-062 (DINOv3-L) y las CNN de EXP-059 (ConvNeXt-T, EfficientNetV2-S, DenseNet121).
+  3. EXP-071 ya muestra que DINOv2-B no aporta (w = 1).
+- **Propuesta:** un cribado barato en esas 1 875 imágenes (OOF de EXP-067 + validación de cada candidato), midiendo qué fracción de los errores de EXP-067 acierta cada candidato. Solo si alguno complementa claramente, entrenarlo en 5 folds para hacer la búsqueda de peso en OOF, como EXP-071.
+
+### IDEA-035: Análisis de errores de los vehículos (ruido de etiqueta frente a error del modelo) · prioridad alta
+- **Qué:** revisar a mano unos 100 errores OOF de EXP-067 entre Truck, Small car, Bus y Dump truck en los que el modelo esté más seguro. Clasificar cada uno como etiqueta dudosa o errónea, ambiguo a 224 px o error claro del modelo. Además, buscar recortes casi duplicados con etiquetas distintas.
+- **Por qué:** el 87 % de los errores de Truck caen en esas tres clases, y son errores seguros (p media 0,66 de la clase elegida). Si la mayoría son ambigüedad o ruido, el techo está cerca y entrenar más no compensa; eso también es un resultado para el informe. Sin GPU.
+
+### IDEA-036: Modelos finales con el 100 % de los datos etiquetados, receta de EXP-067 · prioridad media
+- **Qué:** como EXP-065: N semillas de EXP-067 entrenadas con las 18 746 imágenes, 30 épocas fijas (la receta no usa early stopping), sustituyendo a los 5 modelos de fold, que vieron el 80 %.
+- **Por qué:** EXP-066 (89 % de los datos de EXP-062) bajó 0,3 pp, así que pasar del 80 % al 100 % debería aportar unos +0,3-0,5 pp por modelo (estimación por la curva de aprendizaje). Parte de esa ganancia ya la da el promedio de 5 modelos.
+- **Limitación:** no tiene validación posible; solo se puede verificar el zip, no se decide con el test (DEC-020). **Coste:** ~3,6 h de GPU por semilla.
+
 ### DEC-001: La raíz del proyecto es `image_recognition/` (2026-10-02)
 Aquí están el repositorio git, `CLAUDE.md`, la bitácora y la documentación. No se usa material de la carpeta padre: la documentación necesaria se añade a `references/`.
 
