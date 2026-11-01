@@ -106,6 +106,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-071 | 2026-10-29 | D5 | Peso w del ensemble DINOv3 (EXP-067) + DINOv2-B (EXP-070) sobre OOF, w ∈ {0; 0,1; …; 1} | EXP-067 | w = 1,0: 0,858 / 0,875 / 0,585 (= EXP-067) | ninguna: DINOv2-B no aporta (w 0,9: 0,8576 también) | `experiments/cv/EXP-071_search.json` | ejecutado (sin ensemble) |
 | EXP-073 | 2026-10-29 | D5 | Envío: media de los 5 modelos de los folds de EXP-067, sin reentrenar | EXP-067 | — (sin validación propia: OOF de EXP-067, 0,858) | — | `submissions/EXP-073/` | ejecutado (zip verificado; nota pendiente) |
 | EXP-072 | 2026-10-29 | D5 | Ajuste de logits log p − τ·log prior sobre EXP-071 (w = 1), τ ∈ [0; 1] | EXP-071 | τ = 0 (= EXP-067) | todo τ > 0 baja la accuracy; mejor mean recall +0,45 pp con τ 0,55 a costa de −0,26 pp de accuracy | `experiments/cv/EXP-072_search.json` | ejecutado (no se aplica) |
+| EXP-078 | 2026-10-30 | D5 | Diagnóstico: revisión manual de los 99 errores OOF más seguros de EXP-067 entre vehículos (IDEA-035) | — | — (sin entrenamiento) | 41 % ilegibles, 47 % ambiguos, 10 % parecen la clase predicha, 1 % error claro | `experiments/analysis/EXP-078/` | ejecutado (sin acción posible sobre el modelo) |
 
 ---
 
@@ -1398,6 +1399,36 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - La ganancia máxima de mean recall es de +0,45 pp (τ 0,55), a cambio de −0,26 pp de accuracy. Incluso así, el min recall baja: Truck pierde predicciones en favor de clases más raras (Bus, Dump truck). El ajuste no resuelve el error dominante.
   - **Sesgo:** τ se elige y se mide sobre las mismas predicciones OOF (un parámetro, 18 746 imágenes): la ganancia de mean recall es ligeramente optimista.
 
+### EXP-078: Qué son los errores seguros de los vehículos (IDEA-035)
+- **Fecha:** 2026-10-30 · **Etapa:** entrega 5 (diagnóstico) · **Base:** ninguna (análisis de las probabilidades OOF de EXP-067) · **Estado:** ejecutado
+- **Hipótesis:** los errores de Truck, Small car, Bus y Dump truck son seguros (p media 0,66 de la clase elegida). Si en su mayoría son imágenes que no permiten decidir la clase, el techo del dataset está cerca y entrenar más no compensa.
+- **Cambio:** solo medida, sin GPU (`tools/error_analysis.py`, nodo de acceso, ~3 min). Se toman los 99 errores OOF con mayor p(pred), con una cuota fija por par de confusión: 15 de cada uno de Truck → Small car, Truck → Dump truck, Truck → Bus, Dump truck → Truck y Bus → Truck; 10 de Small car → Truck; 5 de Bus → Small car; 4-5 de Dump truck → Bus y Bus → Dump truck. Hojas `errors_01..05.png`, más `reference.png`, con los 5 aciertos más seguros y los 5 menos seguros de cada vehículo.
+- **Criterio de la revisión** (un solo revisor, Claude, sobre los recortes de 224 px; `verdicts.csv`):
+  - *ilegible*: mancha oscura o borrosa sin forma reconocible;
+  - *ambiguo*: se ve un vehículo, pero desde arriba podría ser de las dos clases;
+  - *parece_pred*: se parece más a la clase predicha que a la etiqueta, y podría ser un error de etiqueta;
+  - *error_modelo*: se ve claramente la clase de la etiqueta.
+- **Resultados:**
+
+  | Veredicto | n | % |
+  |---|---|---|
+  | Ilegible | 41 | 41 % |
+  | Ambiguo | 47 | 47 % |
+  | Parece la clase predicha | 10 | 10 % |
+  | Error claro del modelo | 1 | 1 % |
+
+  - **Truck → Small car** (15): 9 ilegibles y 6 ambiguos (vehículos compactos, probablemente pickups o furgonetas).
+  - **Truck → Bus** (15): 5 parecen autobuses (rectángulos blancos largos con unidades en el techo), 5 ambiguos (un camión de caja blanca y un autobús desde arriba son casi iguales), 4 ilegibles y el único error claro (#43, se ve la cabina).
+  - **Dump truck → Truck** (15): 8 ilegibles, 7 ambiguos.
+  - **Bus → Dump truck** (5): 4 ilegibles.
+  - **Hallazgo lateral** en `reference.png`: los Small car acertados con más seguridad (p 0,97) también son manchas oscuras sin forma. El modelo ha aprendido que «muy borroso/oscuro» significa Small car: la borrosidad delata cuánto se amplió el recorte, es decir, que el objeto era pequeño (la huella del reescalado de EXP-053). Los Truck que acaban en Small car son sobre todo de ese tipo. Algunos recortes tienen bandas negras de relleno (objetos en el borde de la escena).
+- **Conclusión:**
+  - **Casi 9 de cada 10 de los errores más seguros (88 %) no se pueden resolver con la imagen**, ni siquiera mirándolos: o no hay forma reconocible, o las dos clases son indistinguibles desde arriba. Un 10 % podría ser ruido de etiqueta. Solo 1 de 99 es un error claro del modelo.
+  - **Confirma que el modelo está cerca del techo de estos recortes.** Más capacidad, más épocas o más resolución no arreglan estos casos, porque falta información: el tamaño real y la escena alrededor del objeto. Es coherente con que EXP-068 (448 px) y EXP-072 (τ) no ayudaran.
+  - **Duplicados** (dHash de 64 bits en las 8 vistas D4, distancia de Hamming ≤ 4, solo entre las 8 538 imágenes de vehículos; `duplicates.json`, `duplicates_different_label.png`): 1 151 pares entre solo 412 imágenes, 592 de ellos con etiquetas distintas. Al revisarlos, **no son duplicados**: son recortes casi enteros de relleno negro (objetos en el borde de la escena), que el hash empareja porque los dos son negros. Con 64 bits de gradiente, una imagen casi plana da un hash degenerado; es una limitación conocida del método, no un hallazgo. No se buscan más duplicados.
+- **Recortes con relleno negro** (fracción de píxeles exactamente 0; `black_fraction.npy`): 830 imágenes (4,4 %) tienen más de la mitad en negro, 594 de ellas Building. **No son un problema:** su accuracy OOF es 0,920 (resto: 0,855) y suman solo el 2,5 % de los errores. Con más del 75 % en negro: 330 imágenes, accuracy 0,885.
+- **Límites:** un único revisor no experto en imágenes aéreas; la muestra son los errores *más seguros*, no una muestra aleatoria de los 918 errores de Truck (los menos seguros podrían ser más resolubles); sin acceso a las etiquetas originales de xView. Para el informe conviene que el usuario revise al menos una hoja.
+
 ### EXP-073: Envío de la entrega 5 con los 5 modelos de los folds de EXP-067 (fase 7 del plan)
 - **Fecha:** 2026-10-29 · **Etapa:** entrega 5 · **Base:** EXP-067 (w = 1 por EXP-071, τ = 0 por EXP-072, 224 px por EXP-068) · **Estado:** ejecutado (zip verificado)
 - **Cambio:** sin reentrenar. Media de las probabilidades de test de los 5 modelos de los folds (cada uno entrenado con el 80 % de las imágenes etiquetadas), argmax, `submissions/EXP-073/prediction.zip` en el formato de EXP-065 (`sweep.py sub73`, `submit_cv` de CHG-047). Es el primer uso del test en la entrega 5, y solo para generar el zip (DEC-020).
@@ -2253,7 +2284,7 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
   3. EXP-071 ya muestra que DINOv2-B no aporta (w = 1).
 - **Propuesta:** un cribado barato en esas 1 875 imágenes (OOF de EXP-067 + validación de cada candidato), midiendo qué fracción de los errores de EXP-067 acierta cada candidato. Solo si alguno complementa claramente, entrenarlo en 5 folds para hacer la búsqueda de peso en OOF, como EXP-071.
 
-### IDEA-035: Análisis de errores de los vehículos (ruido de etiqueta frente a error del modelo) · prioridad alta
+### IDEA-035: Análisis de errores de los vehículos (ruido de etiqueta frente a error del modelo) · probada → EXP-078 (88 % de los errores más seguros, irresolubles con la imagen)
 - **Qué:** revisar a mano unos 100 errores OOF de EXP-067 entre Truck, Small car, Bus y Dump truck en los que el modelo esté más seguro. Clasificar cada uno como etiqueta dudosa o errónea, ambiguo a 224 px o error claro del modelo. Además, buscar recortes casi duplicados con etiquetas distintas.
 - **Por qué:** el 87 % de los errores de Truck caen en esas tres clases, y son errores seguros (p media 0,66 de la clase elegida). Si la mayoría son ambigüedad o ruido, el techo está cerca y entrenar más no compensa; eso también es un resultado para el informe. Sin GPU.
 
