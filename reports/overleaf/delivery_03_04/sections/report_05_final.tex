@@ -1,0 +1,41 @@
+% Fuentes: LOGBOOK.md EXP-062, EXP-064, EXP-065 (nota del challenge, 2026-11-06).
+\section{Resultado final}
+\textbf{Modelo.} El modelo de la entrega 4 es DINOv3-L/16 preentrenado con imágenes web (\res{final-params}
+parámetros), con una cabeza lineal nueva de \res{n-classes} clases, ajustado entero a 224 píxeles con Adam (lr
+3e-5, batch 32), rotaciones de 90°, desplazamientos y \emph{stochastic depth} 0,2. El envío promedia las
+probabilidades de 3 de estos modelos (\emph{bagging}), reentrenados con entrenamiento y validación juntos.
+
+\textbf{Métricas.} En validación, el ensemble da \res{final-ens-val-acc} de \emph{accuracy} y
+\res{final-ens-mean-recall} de \emph{mean recall}, igual que el modelo único (\res{final-val-acc} y
+\res{final-mean-recall}). En el test del challenge, el envío obtiene \textbf{\res{test-d4-acc}~\%} de
+\emph{accuracy}, \res{test-d4-precision}~\% de \emph{precision} y \res{test-d4-recall}~\% de \emph{recall}:
++\res{test-gain}~pp sobre la entrega 3 (\res{test-d3-acc}~\%) y +\res{gain-total}~pp de \emph{accuracy} de
+validación sobre la red densa de la entrega 2. La nota de test queda \res{test-below-val}~pp por debajo de la validación:
+el modelo generaliza sin sorpresas.
+
+\textbf{Por clase} (Figura~\ref{fig:perclass}). Frente al mejor modelo desde cero, todas las clases mejoran o se
+mantienen. Las que más ganan son Helipad (\res{phase5-recall-helipad} $\rightarrow$ \res{final-ens-helipad}, con
+solo \res{valid-count-helipad} casos en validación), Dump truck (\res{phase5-recall-dump-truck} $\rightarrow$
+\res{final-ens-dump}) y Excavator (\res{phase5-recall-excavator} $\rightarrow$ \res{final-ens-excavator}).
+Truck sigue siendo la clase más difícil: de \res{phase5-recall-truck} a \res{final-ens-truck}.
+
+\begin{figure}[t]
+  \centering
+  \safegraphics[width=0.9\linewidth]{figures/per_class_recall.png}{Recall por clase}
+  \caption{\figcaption{per_class_recall}}
+  \label{fig:perclass}
+\end{figure}
+
+\textbf{Errores que quedan} (Figura~\ref{fig:confusion}). Se concentran entre vehículos: de los Truck, el
+\res{final-conf-truck-small-car} se predice como Small car, el \res{final-conf-truck-dump-truck} como Dump truck y el
+\res{final-conf-truck-bus} como Bus; y el \res{final-conf-bus-truck} de los Bus, como Truck. Desde arriba, estas
+clases se distinguen sobre todo por el tamaño, y cada recorte se reescala a $224\times224$ sea cual sea el tamaño del
+objeto, así que esa información se pierde. Las demás confusiones relevantes son entre Motorboat y Fishing vessel, dos
+tipos de barco.
+
+\begin{figure}[!htbp]
+  \centering
+  \safegraphics[width=0.75\linewidth]{figures/confusion.png}{Matriz de confusión}
+  \caption{\figcaption{confusion}}
+  \label{fig:confusion}
+\end{figure}

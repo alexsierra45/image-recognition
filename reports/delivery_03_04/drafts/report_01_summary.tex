@@ -1,0 +1,14 @@
+% Fuentes: LOGBOOK.md EXP-021..EXP-065; DEC-019, DEC-021.
+\section*{Resumen}
+Este informe reúne las entregas 3 y 4 de la práctica de clasificación de recortes aéreos de xView en
+\res{n-classes} clases: redes convolucionales entrenadas desde cero y \emph{transfer learning}. Partimos de la red
+densa de la entrega 2 (\res{phase0-val-acc} de \emph{accuracy} de validación). Una CNN propia, con la misma entrada
+de 16 píxeles, ya gana \res{gain-conv}~pp; ajustando resolución, profundidad y regularización llega a
+\res{phase4-val-acc}, y las arquitecturas conocidas entrenadas desde cero (VGG16 con BatchNorm, ResNet50,
+InceptionV3) empatan con ella en torno a \res{phase5-val-acc}. El modelo enviado en la entrega 3, un ensemble de 12
+redes con \emph{test-time augmentation}, obtiene \res{test-d3-acc}~\% en el test del challenge. En la entrega 4,
+las features preentrenadas congeladas quedan por debajo de entrenar desde cero, pero el \emph{fine-tuning} completo
+supera a desde cero en todos los backbones, y el mayor salto lo da el preentreno autosupervisado de DINOv3-L
+(\res{phase8-val-acc}). Con \emph{stochastic depth}, el modelo final llega a \res{final-val-acc} en validación y a
+\textbf{\res{test-d4-acc}~\%} en el test (+\res{test-gain}~pp sobre la entrega 3). Los errores que quedan se
+concentran entre vehículos parecidos, cuya diferencia principal, el tamaño, no se conserva en el recorte.

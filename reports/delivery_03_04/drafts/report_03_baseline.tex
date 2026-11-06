@@ -1,0 +1,17 @@
+% Fuentes: LOGBOOK.md EXP-021 (entrega 2), estado de la entrega 2.
+\section{Punto de partida: la red densa de la entrega 2}
+El modelo final de la entrega 2 (Cuadro~\ref{tab:baseline}) es una red densa de 4 capas ocultas de 256 unidades con
+BatchNorm, sobre la imagen reducida a $16\times16$ píxeles y con rotaciones de 90° como \emph{augmentation}. Alcanza
+\res{phase0-val-acc}~$\pm$~\res{phase0-val-acc-std} de \emph{accuracy} de validación, y su clase más difícil es
+Truck (recall \res{phase0-recall-truck}). Su límite, diagnosticado en esa entrega, es estructural: una red densa no
+comparte pesos entre posiciones, así que cada píxel tiene sus propios parámetros, no puede reconocer el mismo patrón
+en otro lugar de la imagen y, con más resolución, solo multiplica los parámetros~\cite{goodfellow}. Por eso estaba
+limitada a 16 píxeles. Una red convolucional resuelve exactamente eso: comparte cada filtro en todas las posiciones
+(equivarianza a traslaciones) y combina patrones locales en otros más grandes capa a capa.
+
+\begin{table}[h]
+  \centering\small
+  \safetable{generated/tables/baseline_summary}
+  \caption{Modelo de partida: la red densa final de la entrega 2 (media $\pm$ desviación típica de 3 semillas).}
+  \label{tab:baseline}
+\end{table}

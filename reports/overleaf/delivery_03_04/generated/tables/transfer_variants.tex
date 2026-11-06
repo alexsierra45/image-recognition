@@ -1,0 +1,23 @@
+% >>> ARCHIVO GENERADO por scripts/build_results.py (solo el tabular). Se sobrescribe siempre. <<<
+\begin{tabular}{lccccc}
+\toprule
+Variante & Accuracy & Mean recall & Accuracy train & Parámetros & Mejor época / épocas \\
+\midrule
+ResNet50, fine-tuning completo (EXP-055) & 0,822 & 0,836 & 0,971 & 23\,614\,349 & 23 / 48 \\
+ResNet50, solo la cabeza (EXP-056) & 0,728 & 0,729 & 0,772 & 23\,614\,349 & 20 / 30 \\
+ResNet50, LP-FT (EXP-056) & 0,807 & 0,826 & 0,999 & 23\,614\,349 & 38 / 63 \\
+ResNet50, BN congelada (EXP-057) & 0,810 & 0,830 & 0,972 & 23\,614\,349 & 49 / 74 \\
+VGG16, lr 1e-3 (EXP-055) & 0,741 & 0,732 & 0,879 & 14\,721\,357 & 83 / 108 \\
+VGG16, lr 1e-4 (EXP-058) & 0,823 & 0,842 & 0,984 & 14\,721\,357 & 41 / 66 \\
+InceptionV3 (EXP-055) & 0,819 & 0,845 & 0,998 & 21\,829\,421 & 47 / 72 \\
+DenseNet121 (EXP-059) & 0,827 & 0,834 & 0,995 & 7\,050\,829 & 33 / 58 \\
+EfficientNetV2-S (EXP-059) & 0,832 & 0,859 & 1,000 & 20\,348\,013 & 66 / 91 \\
+ConvNeXt-T (EXP-059) & 0,832 & 0,855 & 0,997 & 27\,830\,125 & 26 / 51 \\
+ViT-B/16 (EXP-060) & 0,823 & 0,851 & 0,925 & 85\,808\,653 & 7 / 17 \\
+DINOv2-B (EXP-060) & 0,841 & 0,867 & 0,961 & 86\,787\,853 & 12 / 22 \\
+DINOv3-L satélite (EXP-060) & 0,828 & 0,840 & 1,000 & 303\,142\,925 & 28 / 38 \\
+DINOv3-L web (EXP-060) & 0,853 & 0,869 & 0,961 & 303\,142\,925 & 7 / 17 \\
+DINOv3-L web, lr 1e-5 (EXP-061) & 0,848 & 0,869 & 0,941 & 303\,142\,925 & 7 / 17 \\
+DINOv3-L web, stochastic depth 0,2 (EXP-062) & 0,857 & 0,880 & 0,941 & 303\,142\,925 & 13 / 23 \\
+\bottomrule
+\end{tabular}

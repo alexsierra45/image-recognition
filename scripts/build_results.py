@@ -34,6 +34,11 @@ def tex(s):
     return s.replace('$$', '')
 
 
+def exp_number(run_id):
+    m = re.match(r'EXP-(\d+)', run_id)
+    return int(m.group(1)) if m else -1
+
+
 def num(x, decimals):
     if x is None or (isinstance(x, float) and math.isnan(x)):
         return '--'
@@ -321,28 +326,45 @@ def main(delivery_dir):
         M.add(hv['key'], num(hv.get('scale', 1) * v, hv.get('decimals', fmt['metric'])),
               dict({'source': 'history/*.json', 'field': hv['field'], 'op': hv['op'], 'run': hv.get('run', hv.get('prefix'))}, **extra))
     for cf in cfg.get('confusions', []):   # share of the true class predicted as another one (final model, mean over seeds)
-        hs = [data.history(r) for r in data.runs(variants['final'])]
+        if cfg.get('confusion_ensemble'):   # or the averaged predictions of the submitted ensemble (ensembles/<id>.json)
+            hs = [json.load(open(os.path.join(EXP, 'ensembles', cfg['confusion_ensemble'] + '.json'), encoding='utf-8'))]
+        else:
+            hs = [data.history(r) for r in data.runs(variants['final'])]
         names = hs[0]['class_names']
         t, p = names.index(cf['actual']), names.index(cf['pred'])
         share = sum(h['val']['cm'][t][p] / sum(h['val']['cm'][t]) for h in hs) / len(hs)
         M.add('final-conf-%s-%s' % tuple(n.lower().replace(' ', '-') for n in (cf['actual'], cf['pred'])), num(share, fmt['metric']),
-              {'source': 'history/*.json', 'variant': variants['final'], 'field': 'val.cm', 'stat': 'row share, mean over seeds'})
+              {'source': 'ensembles/%s.json' % cfg['confusion_ensemble'] if cfg.get('confusion_ensemble') else 'history/*.json',
+               'variant': variants['final'], 'field': 'val.cm', 'stat': 'row share, mean over seeds'})
     for e in cfg.get('ensembles', []):   # experiments/ensembles/<id>.json (tools/ensemble_eval.py): <key>-mean-recall, ...
         path = os.path.join(EXP, 'ensembles', e['id'] + '.json')
         with open(path, encoding='utf-8') as ifs:
             ens = json.load(ifs)
         src = {'source': 'ensembles/%s.json' % e['id'], 'members': [m['run'] for m in ens['members']]}
         for name, v in [('mean-recall', ens['val']['mean_recall']), ('val-acc', ens['val']['acc']),
-                        ('min-recall', ens['val']['min_recall']), ('train-acc', ens['train']['acc']),
+                        ('min-recall', ens['val']['min_recall'])] + \
+                       ([('train-acc', ens['train']['acc'])] if ens.get('train') else []) + [
                         ('members-mean-recall', sum(m['mean_recall'] for m in ens['members']) / len(ens['members'])),
                         ('members-val-acc', sum(m['val_acc'] for m in ens['members']) / len(ens['members'])),
                         ('best-member-mean-recall', max(m['mean_recall'] for m in ens['members']))]:
             M.add('%s-%s' % (e['key'], name), num(v, fmt['metric']), dict(src, field=name))
-        M.add('%s-gap-acc' % e['key'], num(100 * (ens['train']['acc'] - ens['val']['acc']), fmt['pp']), dict(src, field='train - val acc, pp'))
+        if ens.get('train'):   # ensembles evaluated only on validation (EXP-046, EXP-063, EXP-064) have train = null
+            M.add('%s-gap-acc' % e['key'], num(100 * (ens['train']['acc'] - ens['val']['acc']), fmt['pp']), dict(src, field='train - val acc, pp'))
         M.add('%s-n-members' % e['key'], str(len(ens['members'])), src)
         for name, v, w in [('gain', ens['val']['mean_recall'], 'members-mean-recall'), ('gain-acc', ens['val']['acc'], 'members-val-acc')]:
             mm = sum(m['mean_recall' if w == 'members-mean-recall' else 'val_acc'] for m in ens['members']) / len(ens['members'])
             M.add('%s-%s' % (e['key'], name), num(100 * (v - mm), fmt['pp']), dict(src, formula='ensemble - mean of the members, pp'))
+    for jv in cfg.get('json_values', []):   # one number from any json of experiments/ (probes, ensembles, cv): dotted path
+        path = os.path.join(EXP, jv['file'])
+        with open(path, encoding='utf-8') as ifs:
+            v = json.load(ifs)
+        for k in jv['path'].split('.'):
+            v = v[int(k)] if isinstance(v, list) else v[k]
+        M.add(jv['key'], num(jv.get('scale', 1) * v, jv.get('decimals', fmt['metric'])),
+              {'source': jv['file'], 'path': jv['path'], 'scale': jv.get('scale', 1)})
+    for cst in cfg.get('constants', []):   # numbers that are not in experiments/ (e.g. challenge scores); 'source' is mandatory
+        assert cst.get('source'), 'constant %s needs a source' % cst['key']
+        M.add(cst['key'], num(cst['value'], cst.get('decimals', fmt['metric'])), {'source': cst['source']})
     for g in cfg.get('ensemble_groups', []):   # mean +- std over several ensembles/<id>.json (e.g. TTA of each seed)
         es = [json.load(open(os.path.join(EXP, 'ensembles', i + '.json'), encoding='utf-8')) for i in g['ids']]
         src = {'source': 'ensembles/*.json', 'ids': g['ids']}
@@ -365,14 +387,24 @@ def main(delivery_dir):
         M.add('valid-count-%s' % slug, str(support[k]), {'source': 'history/*.json', 'field': 'row sum of val.cm', 'class': cr['class']})
 
     # Seed noise: pooled standard deviation of the mean recall over every variant with >= 3 seeds
-    groups = {}
-    for i in data.rows:
+    # run_scope {from, to} (EXP numbers, optional): only the runs of this delivery, so that the pooled noise and the run
+    # count do not change when later experiments are added (ISS-025). Without it: every run of experiments.csv.
+    scope = cfg.get('run_scope')
+    in_scope = [i for i in data.rows if not scope or scope['from'] <= exp_number(i) <= scope['to']]
+    groups, groups_acc = {}, {}
+    for i in in_scope:
         groups.setdefault(re.sub(r'_seed\d+$', '', i), []).append(float(data.rows[i]['mean_recall']))
+        groups_acc.setdefault(re.sub(r'_seed\d+$', '', i), []).append(float(data.rows[i]['val_acc']))
     multi = [v for v in groups.values() if len(v) >= 3]
     pooled = math.sqrt(sum(sum((x - sum(v) / len(v)) ** 2 for x in v) for v in multi) / sum(len(v) - 1 for v in multi))
     M.add('seed-noise-pp', num(100 * pooled, fmt['pp']), {'source': 'experiments.csv', 'stat': 'pooled std of mean_recall',
                                                           'n_variants': len(multi)})
-    M.add('n-runs', str(len(data.rows)), {'source': 'experiments.csv', 'stat': 'row count'})
+    if scope:
+        multi_acc = [v for v in groups_acc.values() if len(v) >= 3]
+        pooled_acc = math.sqrt(sum(sum((x - sum(v) / len(v)) ** 2 for x in v) for v in multi_acc) / sum(len(v) - 1 for v in multi_acc))
+        M.add('seed-noise-acc-pp', num(100 * pooled_acc, fmt['pp']), {'source': 'experiments.csv', 'scope': scope,
+                                                                       'stat': 'pooled std of val_acc', 'n_variants': len(multi_acc)})
+    M.add('n-runs', str(len(in_scope)), {'source': 'experiments.csv', 'stat': 'row count', 'scope': scope or 'all'})
     M.add('n-variants-3seeds', str(len(multi)), {'source': 'experiments.csv', 'stat': 'variants with >= 3 seeds'})
 
     # Dataset (read-only from the annotations file) and split sizes (from the history of the baseline)
@@ -435,7 +467,8 @@ def main(delivery_dir):
     rows = [[names[k], str(support[k]), num(rec_b[k], fmt['metric']), num(rec_f[k], fmt['metric']),
              ('+' if rec_f[k] >= rec_b[k] else '') + num(rec_f[k] - rec_b[k], fmt['metric'])] for k in order]
     table(os.path.join(out, 'tables', 'per_class_recall.tex'), ['Clase', 'Casos (val)', 'Baseline', 'Final', 'Diferencia'], rows, 'lrccc',
-          'Recall de validación; el modelo final es la media de %d semillas.' % data.stat(variants['final'], 'mean_recall')[2])
+          ('Recall de validación; el modelo final es la media de %d semillas.' % data.stat(variants['final'], 'mean_recall')[2]
+           if data.stat(variants['final'], 'mean_recall')[2] > 1 else 'Recall de validación; el modelo final es un solo run.'))
     if cfg.get('ablation'):
         write_ablation(data, cfg, variants, fmt, out)
     write_variant_tables(data, cfg, fmt, out)
@@ -443,7 +476,8 @@ def main(delivery_dir):
     # Keys used by the template (aliases of the final model and run count)
     for a, b in [('best-mean-recall', 'final-mean-recall'), ('best-mean-recall-std', 'final-mean-recall-std'),
                  ('best-val-acc', 'final-val-acc'), ('best-val-acc-std', 'final-val-acc-std'), ('n-experiments', 'n-runs')]:
-        M.add(a, M.defs[b], dict(M.index[b], alias_of=b))
+        if b in M.defs:   # the -std keys only exist when the final model has several seeds
+            M.add(a, M.defs[b], dict(M.index[b], alias_of=b))
 
     # Baseline summary table (template: report_03_baseline.tex), described from the run config
     b = cfg['baseline_experiment']

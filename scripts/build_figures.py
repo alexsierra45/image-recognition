@@ -38,6 +38,11 @@ def seeds_curve(data, variant, key):
     return a.mean(0), a.min(0), a.max(0)
 
 
+def load_ensemble(ens_id):
+    with open(os.path.join(ROOT, 'experiments', 'ensembles', ens_id + '.json'), encoding='utf-8') as ifs:
+        return json.load(ifs)
+
+
 def smooth(y, k):
     if k <= 1:
         return y
@@ -309,13 +314,25 @@ def fig_progress(data, spec, cfg):
     mr = [data.stat(p['variant'], 'mean_recall')[0] for p in ph]
     acc = [data.stat(p['variant'], 'val_acc')[0] for p in ph]
     xs = [p['phase'] for p in ph]
-    fig, ax = ps.new_figure(spec['layout'])
+    opt = spec.get('options', {})
+    fig, ax = ps.new_figure(spec['layout'], opt.get('height', 1.0))
     ax.plot(xs, mr, marker='o', color=ps.PALETTE[0], label='val mean recall')
     ax.plot(xs, acc, marker='o', color=ps.PALETTE[1], label='val accuracy')
-    for x, v in zip(xs, mr):
-        ax.annotate('%.3f' % v, (x, v), textcoords='offset points', xytext=(0, 7), ha='center', fontsize=7, color=ps.INK2)
+    below = opt.get('annotate') == 'val_acc'   # accuracy labels go under its line, away from the mean recall line
+    for x, v in zip(xs, acc if below else mr):
+        ax.annotate('%.3f' % v, (x, v), textcoords='offset points', xytext=(0, -13 if below else 7), ha='center', fontsize=7,
+                    color=ps.INK2)
+    for sep in opt.get('separators', []):   # vertical line between parts of the story, e.g. scratch | transfer
+        ax.axvline(sep['x'], color=ps.INK2, ls=':', lw=1)
+        ax.text(sep['x'] + 0.1, sep.get('y', min(mr + acc)), sep['label'], fontsize=7, color=ps.INK2, va='bottom')
+    if below:
+        ax.set_ylim(bottom=min(acc + mr) - 0.03)
     ax.set_xticks(xs)
-    ax.set_xlabel('phase (0 = baseline)')
+    if all('tick' in p for p in ph):   # short name of each step instead of its number
+        ax.set_xticklabels([p['tick'] for p in ph], rotation=35, ha='right')
+        ax.set_xlabel('')
+    else:
+        ax.set_xlabel('phase (0 = baseline)')
     ax.set_ylabel('validation metric')
     ax.set_title(spec.get('options', {}).get('title', 'Progress: validation metric after each phase'))
     ax.legend(fontsize=7)
@@ -336,30 +353,43 @@ def fig_ablation(data, spec, cfg):
 
 
 def fig_per_class_recall(data, spec):
-    sel = spec['select']
-    names, rf, _ = data.recall_per_class(sel['final'])
+    sel, opt = spec['select'], spec.get('options', {})
+    if 'final_ensemble' in sel:   # experiments/ensembles/<id>.json (val.recall of the averaged predictions)
+        ens = load_ensemble(sel['final_ensemble'])
+        names, rf = ens['class_names'], ens['val']['recall']
+    else:
+        names, rf, _ = data.recall_per_class(sel['final'])
     _, rb, _ = data.recall_per_class(sel['baseline'])
     fig, ax = ps.new_figure(spec['layout'], 1.05)
     xs = np.arange(len(names))
     w = 0.4
-    ax.bar(xs - w / 2, rb, w * 0.9, color=ps.PALETTE[0], label='baseline (mean %.3f)' % np.mean(rb))
-    ax.bar(xs + w / 2, rf, w * 0.9, color=ps.PALETTE[1], label='final, 3 seeds (mean %.3f)' % np.mean(rf))
+    ax.bar(xs - w / 2, rb, w * 0.9, color=ps.PALETTE[0], label='%s (mean %.3f)' % (opt.get('baseline_label', 'baseline'), np.mean(rb)))
+    ax.bar(xs + w / 2, rf, w * 0.9, color=ps.PALETTE[1], label='%s (mean %.3f)' % (opt.get('final_label', 'final, 3 seeds'), np.mean(rf)))
     ax.set_xticks(xs)
     ax.set_xticklabels(names, rotation=40, ha='right')
-    ax.set_ylim(0, 1)
+    ax.set_ylim(0, 1.17 if opt.get('legend_top') else 1)   # legend_top: one legend row above the bars
     ax.set_ylabel('validation recall')
-    ax.set_title('Per-class recall (validation)')
+    ax.set_title(opt.get('title', 'Per-class recall (validation)'))
     ax.grid(axis='x', visible=False)
-    ax.legend(fontsize=7)
-    return fig, {'included': [sel['baseline']] + data.runs(sel['final']), 'omitted': [], 'criterion': 'all 13 classes', 'note': ''}
+    if opt.get('legend_top'):
+        ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+        ax.legend(fontsize=7, loc='upper center', ncol=2)
+    else:
+        ax.legend(fontsize=7)
+    final = ['ensembles/%s.json' % sel['final_ensemble']] if 'final_ensemble' in sel else data.runs(sel['final'])
+    return fig, {'included': data.runs(sel['baseline']) + final, 'omitted': [], 'criterion': 'all 13 classes', 'note': ''}
 
 
 def fig_confusion(data, spec):
     """Row-normalised validation confusion matrix: one run (select.run) or the mean over the seeds of a variant
     (select.variant), the same mean the text quotes (final-conf-*)."""
     sel = spec['select']
-    runs = [sel['run']] if 'run' in sel else data.runs(sel['variant'])
-    hs = [data.history(r) for r in runs]
+    if 'ensemble' in sel:   # the averaged predictions of an ensemble (experiments/ensembles/<id>.json, val.cm)
+        runs = ['ensembles/%s.json' % sel['ensemble']]
+        hs = [load_ensemble(sel['ensemble'])]
+    else:
+        runs = [sel['run']] if 'run' in sel else data.runs(sel['variant'])
+        hs = [data.history(r) for r in runs]
     cmn = np.mean([np.array(h['val']['cm'], dtype=float) / np.maximum(np.array(h['val']['cm']).sum(1, keepdims=True), 1)
                    for h in hs], axis=0)
     names = hs[0]['class_names']
@@ -380,11 +410,59 @@ def fig_confusion(data, spec):
                         color='white' if cmn[i, j] > 0.5 else ps.INK)
     title = spec.get('options', {}).get('title', 'Confusion matrix (validation, row-normalised)')
     ax.set_title(title)
+    if 'ensemble' in sel:
+        return fig, {'included': runs, 'omitted': [], 'criterion': 'validation predictions of the ensemble', 'note': ''}
     if 'run' in sel:
         return fig, {'included': runs, 'omitted': ['other seeds (one matrix per model)'],
                      'criterion': 'one run (select.run)', 'note': ''}
     return fig, {'included': runs, 'omitted': [], 'criterion': 'mean of the row-normalised matrices of every seed',
                  'note': ''}
+
+
+def fig_transfer_spectrum(data, spec):
+    """Accuracy of each backbone at the three levels of transfer: trained from scratch (same architecture, mean of its
+    seeds), frozen features + linear probe (experiments/probes/<file>.json, final.<probe>.acc) and full fine-tuning.
+    A dashed line marks a reference (e.g. the best model trained from scratch)."""
+    sel, opt = spec['select'], spec.get('options', {})
+    with open(os.path.join(ROOT, 'experiments', 'probes', sel['probes'] + '.json'), encoding='utf-8') as ifs:
+        probes = json.load(ifs)['final']
+    items = sel['backbones']
+    xs = np.arange(len(items))
+    w = 0.27
+    fig, ax = ps.new_figure(spec['layout'], opt.get('height', 1.05))
+    levels = [('scratch', 'from scratch (mean of seeds)', ps.PALETTE[0], -w),
+              ('probe', 'frozen + linear probe', ps.PALETTE[2], 0.0),
+              ('finetune', 'fine-tuned', ps.PALETTE[1], w)]
+    included = []
+    for lev, label, col, dx in levels:
+        vals, pos = [], []
+        for x, it in zip(xs, items):
+            if lev == 'probe':
+                v = probes[it['probe']]['acc'] if it.get('probe') else None
+            elif it.get(lev):
+                v = data.stat(it[lev], 'val_acc')[0]
+                included += data.runs(it[lev])
+            else:
+                v = None
+            if v is not None:
+                vals.append(v)
+                pos.append(x + dx)
+        ax.bar(pos, vals, w * 0.92, color=col, label=label)
+        for x, v in zip(pos, vals):
+            ax.text(x, v + 0.004, '%.2f' % v, ha='center', va='bottom', fontsize=5.5, color=ps.INK2, rotation=90)
+    ref = opt.get('reference')
+    if ref:
+        rv = data.stat(ref['variant'], 'val_acc')[0]
+        ax.axhline(rv, color=ps.INK, ls='--', lw=1, label='%s (%.3f)' % (ref['label'], rv))
+    ax.set_xticks(xs)
+    ax.set_xticklabels([it['label'] for it in items], rotation=30, ha='right')
+    ax.set_ylim(*opt.get('ylim', (0.55, 0.9)))
+    ax.set_ylabel('validation accuracy')
+    ax.set_title(opt.get('title', ''))
+    ax.grid(axis='x', visible=False)
+    ax.legend(fontsize=7, loc='upper center', ncol=2)
+    return fig, {'included': sorted(set(included)) + ['probes/%s.json (final.*.acc)' % sel['probes']], 'omitted': [],
+                 'criterion': 'the backbones listed in figure_specs.yaml', 'note': ''}
 
 
 def cfg_path(c, path):
@@ -396,27 +474,45 @@ def cfg_path(c, path):
 def fig_group_sweep(data, spec):
     """Validation (solid) and train (dashed) metric vs a hyperparameter, one line per group (as plot_utils.plot_sweep)."""
     sel, opt = spec['select'], spec.get('options', {})
-    runs = [r for r in data.rows if data.rows[r]['exp_id'] == sel['exp_id'] and not re.search(r'_seed\d+$', r)]
+    exp_ids = sel['exp_id'] if isinstance(sel['exp_id'], list) else [sel['exp_id']]
+    runs = [r for r in data.rows if data.rows[r]['exp_id'] in exp_ids and not re.search(r'_seed\d+$', r)]
+    m = opt.get('metric', 'mean_recall')
+    tm = {'mean_recall': 'train_mean_recall', 'val_acc': 'train_acc'}[m]
+    seeds = opt.get('seeds') == 'mean'   # mean over the seeds of each run (band = min-max) instead of seed 1
     groups = {}
     for r in runs:
         c = cfg_of(data, r)
-        groups.setdefault(cfg_path(c, sel['group']), []).append((cfg_path(c, sel['x']), r))
+        g = cfg_path(c, sel['group'])
+        groups.setdefault(tuple(g) if isinstance(g, list) else g, []).append((cfg_path(c, sel['x']), r))
     fig, ax = ps.new_figure(spec['layout'])
     for i, (g, pts) in enumerate(sorted(groups.items())):
         pts.sort()
         xs = [p[0] for p in pts]
-        label = sel.get('group_labels', {}).get(g, g)
-        ax.plot(xs, [float(data.rows[p[1]]['mean_recall']) for p in pts], marker='o', color=ps.PALETTE[i], label='%s val' % label)
-        ax.plot(xs, [float(data.rows[p[1]]['train_mean_recall']) for p in pts], marker='o', mfc='white', ls='--', lw=1.1,
-                color=ps.PALETTE[i], label='%s train' % label)
+        label = sel.get('group_labels', {}).get(str(len(g)) if isinstance(g, tuple) else g, g)
+        if seeds:
+            vals = [[float(data.rows[q][m]) for q in data.runs(p[1])] for p in pts]
+            ax.fill_between(xs, [min(v) for v in vals], [max(v) for v in vals], color=ps.PALETTE[i], alpha=0.15, lw=0)
+            val = [float(np.mean(v)) for v in vals]
+            tr = [data.stat(p[1], tm)[0] for p in pts]
+        else:
+            val = [float(data.rows[p[1]][m]) for p in pts]
+            tr = [float(data.rows[p[1]][tm]) for p in pts]
+        ax.plot(xs, val, marker='o', color=ps.PALETTE[i], label='%s val' % label)
+        if opt.get('show_train', True):
+            ax.plot(xs, tr, marker='o', mfc='white', ls='--', lw=1.1, color=ps.PALETTE[i], label='%s train' % label)
     if opt.get('logx'):
         ax.set_xscale('log')
+    if opt.get('xticks'):
+        ax.set_xticks(opt['xticks'])
+        ax.set_xticks([], minor=True)
+        ax.set_xticklabels([str(t) for t in opt['xticks']])
     ax.set_xlabel(opt.get('xlabel', sel['x']))
-    ax.set_ylabel('mean recall (macro)')
+    ax.set_ylabel('mean recall (macro)' if m == 'mean_recall' else 'accuracy')
     ax.set_title(opt.get('title', ''))
     ax.legend(fontsize=7)
     return fig, {'included': sorted(runs), 'omitted': ['seed repetitions'] if any(re.search(r'_seed', r) for r in data.rows) else [],
-                 'criterion': 'every run of %s (seed 1), one line per %s' % (sel['exp_id'], sel['group']), 'note': ''}
+                 'criterion': 'every run of %s (%s), one line per %s' % (', '.join(exp_ids), 'mean of the seeds, band = min-max'
+                                                                         if seeds else 'seed 1', sel['group']), 'note': ''}
 
 
 def fig_stopping(data, spec):
@@ -527,7 +623,7 @@ def fig_activation(data, spec):
 
 TYPES = {'class_distribution': fig_class_distribution, 'sweep': fig_sweep, 'capacity': fig_capacity, 'strength': fig_strength,
          'bars': fig_bars, 'dumbbell': fig_dumbbell, 'capacity_reg': fig_capacity_reg, 'learning_curves': fig_learning_curves, 'per_class_recall': fig_per_class_recall,
-         'confusion': fig_confusion, 'group_sweep': fig_group_sweep, 'stopping': fig_stopping, 'activation': fig_activation}
+         'confusion': fig_confusion, 'group_sweep': fig_group_sweep, 'transfer_spectrum': fig_transfer_spectrum, 'stopping': fig_stopping, 'activation': fig_activation}
 NEEDS_CFG = {'progress': fig_progress, 'ablation': fig_ablation}
 
 

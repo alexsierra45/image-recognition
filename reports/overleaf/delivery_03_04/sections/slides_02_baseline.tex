@@ -1,0 +1,95 @@
+% Parte A: CNN desde cero (entrega 3), ~3,4 min. Fuentes: LOGBOOK.md EXP-029..EXP-051; DEC-015..DEC-019.
+
+% ---------- A1: convolución, resolución y profundidad ----------
+\begin{frame}{CNN propia: la convolución da el salto; la resolución pide profundidad}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.4\textwidth}
+      \begin{itemize}
+        \item \textbf{Hipótesis}: compartir pesos entre posiciones es el sesgo que le faltaba a la ffNN
+        \item \textbf{Evidencia}: a 16~px, CNN de 3 bloques \res{phase1-val-acc} frente a \res{phase0-val-acc} (+\res{gain-conv}~pp)
+        \item \textbf{Resultado}: con 3 bloques, más resolución empeora; con 4--5 bloques, mejora
+      \end{itemize}
+      \vspace{0.2cm}
+      \decisionblock{32~px y 4 bloques para iterar barato; 112~px y 5 bloques para comparar con las arquitecturas conocidas.}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \begin{figure}
+        \centering
+        \safegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{figures/res_depth.png}{Resolución por profundidad}
+        \caption{\footnotesize \figcaptionshort{res_depth}}
+      \end{figure}
+    \end{column}
+  \end{columns}
+  \speakernote{1.2}{Con la misma entrada de 16 píxeles que la ffNN, una CNN pequeña de 3 bloques ya gana \res{gain-conv} puntos, y
+  con menos parámetros: el salto viene del sesgo inductivo de la convolución, no de ver más píxeles. Al subir la
+  resolución hubo una sorpresa: con 3 bloques, empeora. La explicación es el campo receptivo: a 112 píxeles, 3 bloques
+  no llegan a ver el objeto entero. Con 4 o 5 bloques, más resolución sí ayuda. Iteramos a 32 píxeles por coste, y la
+  versión de 112 sirve para comparar en igualdad con VGG o ResNet. Además, al pasar a la accuracy como criterio,
+  descartamos tratar el desbalance (el logit adjustment sube el mean recall pero baja la accuracy) y nos quedamos con
+  desplazamientos aleatorios de 2 píxeles, el único regularizador que mejoró en las 3 semillas.}
+\end{frame}
+
+% ---------- A2: arquitecturas conocidas desde cero ----------
+\begin{frame}{Arquitecturas conocidas desde cero: todas empatan hacia \res{phase5-val-acc}}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.4\textwidth}
+      \begin{itemize}
+        \item \textbf{Hipótesis}: VGG16, ResNet50 e InceptionV3 deberían superar a una CNN pequeña
+        \item \textbf{Evidencia}: VGG16 colapsa en 2 de 3 semillas; con BatchNorm llega a \res{phase5-val-acc}
+        \item \textbf{Resultado}: empate con la CNN propia (\res{phase4-val-acc}), que tiene \res{params-resnet-vs-cnn} veces menos parámetros que ResNet50
+      \end{itemize}
+      \vspace{0.2cm}
+      \decisionblock{Ninguna arquitectura gana sola: con 17\,000 imágenes, el límite son los datos. Se combinan.}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \begin{figure}
+        \centering
+        \safegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{figures/scratch_archs.png}{Arquitecturas desde cero}
+        \caption{\footnotesize \figcaptionshort{scratch_archs}}
+      \end{figure}
+    \end{column}
+  \end{columns}
+  \speakernote{1.2}{Entrenamos desde cero, con la misma receta y a 112 píxeles, las arquitecturas que en la entrega 4
+  tendrán pesos de ImageNet, para que la comparación sea directa. VGG16 sin normalización colapsa a la clase
+  mayoritaria en dos de tres semillas: trece convoluciones sin BatchNorm solo entrenan en una ventana estrecha de
+  learning rate. Con BatchNorm entrena y queda la primera, pero empatada: todas están en torno a \res{phase5-val-acc} y la CNN propia,
+  con \res{params-resnet-vs-cnn} veces menos parámetros que ResNet50, también. Con este volumen de datos, la arquitectura ya no es el cuello de
+  botella.}
+\end{frame}
+
+% ---------- A3: modelo de la entrega 3 ----------
+\begin{frame}{Modelo de la entrega 3: combinar lo que no se puede mejorar por separado}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.48\textwidth}
+      \begin{itemize}
+        \item \textbf{TTA} (4 rotaciones $\times$ 5 posiciones): CNN propia de \res{tta-cnn-members-val-acc} a \res{tta-cnn-val-acc}
+        \item \textbf{Ensemble} de las 4 arquitecturas $\times$ 3 semillas, con TTA: \res{ens12-tta}
+        \item \textbf{Envío}: los 12 reentrenados con train + validación
+      \end{itemize}
+      \vspace{0.2cm}
+      \decisionblock{El zip de la entrega 3 es el ensemble (test \res{test-d3-acc}~\%); el notebook entrena una sola CNN con TTA (\res{test-d3-nb-acc}~\%).}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \begin{table}
+        \centering\footnotesize
+        \begin{tabular}{lc}
+          \toprule
+          Modelo (validación) & Accuracy \\
+          \midrule
+          CNN propia, 112 px & \res{phase4-val-acc} \\
+          + TTA & \res{tta-cnn-val-acc} \\
+          3 semillas + TTA & \res{tta-cnn-ens-val-acc} \\
+          12 modelos + TTA & \textbf{\res{ens12-tta}} \\
+          \midrule
+          Test del challenge (zip) & \res{test-d3-acc}~\% \\
+          \bottomrule
+        \end{tabular}
+      \end{table}
+    \end{column}
+  \end{columns}
+  \speakernote{1}{Como ningún modelo único pasaba de \res{phase5-val-acc}, combinamos. La test-time augmentation aprovecha que una
+  imagen aérea no tiene orientación: promediar las 4 rotaciones y 5 posiciones sube \res{tta-cnn-gain-acc} puntos. El ensemble de las cuatro
+  arquitecturas con tres semillas cada una, con TTA, llega a \res{ens12-tta}, porque modelos distintos se equivocan en imágenes
+  distintas. Para el envío reentrenamos los 12 con todos los datos etiquetados: \res{test-d3-acc} en el test. El notebook de la
+  entrega entrena una sola CNN con TTA, que es reproducible en tiempo razonable.}
+\end{frame}

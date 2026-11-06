@@ -1,0 +1,42 @@
+% Fuentes: LOGBOOK.md DEC-002, DEC-009, DEC-017, DEC-019..DEC-022; CHG-029.
+\section{Objetivo, datos y protocolo}
+\textbf{Tarea.} Cada imagen es un recorte de $224\times224$ píxeles RGB centrado en un objeto de las imágenes de
+satélite de xView~\cite{xview}, y hay que asignarle una de \res{n-classes} clases (vehículos, barcos, edificios,
+aviones, helipuertos, depósitos, contenedores, torres eléctricas). El conjunto etiquetado tiene \res{n-images}
+imágenes y está muy desbalanceado: \res{class-max-name} tiene \res{class-max-count} y \res{class-min-name},
+\res{class-min-count} (razón \res{imbalance-ratio}:1); predecir siempre la clase mayoritaria da
+\res{majority-acc} de \emph{accuracy}. El test del challenge tiene \res{n-test} imágenes sin etiqueta.
+
+\textbf{Qué pide cada entrega.} La entrega 3 son CNN entrenadas desde cero: una propia, comparada con arquitecturas
+conocidas (VGG, ResNet, Inception) también desde cero. La entrega 4 es \emph{transfer learning} con esas arquitecturas
+preentrenadas, comparado con la entrega 3. Son dos entregas de modelo (notebook y predicciones) con un único informe;
+por eso este documento cuenta una sola historia, de la red densa de la entrega 2 al mejor modelo preentrenado.
+
+\textbf{Protocolo.}
+\begin{itemize}
+  \item \textbf{Validación}: la misma partición estratificada 90/10 (semilla fija) desde la entrega 1:
+  \res{n-train} imágenes de entrenamiento y \res{n-valid} de validación. Todas las cifras del informe son de
+  validación y comparables entre sí. El test solo se usa para generar los envíos, nunca para decidir.
+  \item \textbf{Métrica}: \emph{accuracy} de validación, la del challenge. Hasta la entrega 2 decidíamos con el
+  \emph{mean recall} (media del recall por clase) por el desbalance; desde la mitad de la entrega 3 el
+  \emph{checkpoint}, \emph{EarlyStopping} y \emph{ReduceLROnPlateau} vigilan la \emph{accuracy}, porque la métrica que
+  se optimiza al elegir modelos debe ser la del objetivo~\cite{goodfellow}. El \emph{mean recall} se sigue mostrando
+  como diagnóstico de las clases pequeñas.
+  \item \textbf{Un factor por experimento}: cada paso parte del ganador anterior y cambia una sola cosa. En la
+  entrega 3, cada configuración se repite con 3 semillas (desviación típica entre semillas de, por ejemplo,
+  \res{phase4-val-acc-std} en la CNN propia y \res{resnet50-scratch-val-acc-std} en ResNet50). En la entrega 4 se explora con una semilla: partiendo de los mismos pesos preentrenados la
+  variación es menor, y las diferencias que se usan para decidir son de 1--3~pp.
+  \item \textbf{Cómputo}: los entrenamientos se lanzaron como trabajos de SLURM en las GPU del supercomputador
+  Magerit (A100 y L40S), con Keras 3 y TensorFlow; las arquitecturas conocidas vienen de \texttt{keras.applications}
+  y los ViT, de \texttt{keras-hub}.
+\end{itemize}
+
+La Figura~\ref{fig:progress} resume el recorrido: la \emph{accuracy} de validación del modelo que se conserva tras
+cada paso. Las secciones siguientes justifican cada uno.
+
+\begin{figure}[t]
+  \centering
+  \safegraphics[width=0.9\linewidth]{figures/progress.png}{Progreso por paso}
+  \caption{\figcaption{progress}}
+  \label{fig:progress}
+\end{figure}

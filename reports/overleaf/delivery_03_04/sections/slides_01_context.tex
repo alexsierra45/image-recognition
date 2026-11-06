@@ -1,0 +1,27 @@
+% Objetivo y recorrido (~1,2 min). Fuentes: LOGBOOK.md DEC-009, DEC-019, DEC-021; EXP-021, EXP-029..EXP-065.
+\begin{frame}{Objetivo y recorrido de las entregas 3 y 4}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.36\textwidth}
+      \begin{itemize}
+        \item \res{n-images} recortes aéreos de xView, \res{n-classes} clases, desbalance \res{imbalance-ratio}:1
+        \item Métrica: \textbf{accuracy} de validación (la del challenge)
+        \item Partimos de la ffNN de la entrega~2: \res{phase0-val-acc}
+        \item Entrega 3, desde cero: \res{phase5-val-acc}
+        \item Entrega 4, transfer learning: \textbf{\res{final-val-acc}}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \begin{figure}
+        \centering
+        \safegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{figures/progress.png}{Escalera de la historia}
+        \caption{\footnotesize \figcaptionshort{progress}}
+      \end{figure}
+    \end{column}
+  \end{columns}
+  \speakernote{1.2}{Clasificamos recortes de 224 píxeles de imágenes aéreas en 13 clases muy desbalanceadas. Desde la
+  entrega 3 decidimos con accuracy de validación, que es la métrica del challenge. Esta gráfica es el mapa de la
+  charla: la ffNN de la entrega 2 se quedaba en \res{phase0-val-acc}; la convolución da el gran salto; desde cero llegamos a
+  \res{phase5-val-acc} y ahí todas las arquitecturas empatan. A la derecha de la línea, el transfer learning sube
+  otros \res{gain-tl-total} puntos, hasta \res{final-val-acc}.
+  Cada paso conserva lo anterior y cambia una sola cosa.}
+\end{frame}

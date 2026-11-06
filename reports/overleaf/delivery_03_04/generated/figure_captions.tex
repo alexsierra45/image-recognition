@@ -1,0 +1,18 @@
+% >>> ARCHIVO GENERADO por scripts/build_figures.py. Se sobrescribe siempre (se carga desde results_macros.tex). <<<
+\renewcommand{\figcaption}[1]{\ifcsname figcap@#1\endcsname\csname figcap@#1\endcsname\else\textcolor{red}{\textbf{[??caption \detokenize{#1}]}}\fi}
+% \figcaptionshort{id}: short caption for the slides (caption_slides_es; falls back to the long one)
+\providecommand{\figcaptionshort}[1]{\ifcsname figcapshort@#1\endcsname\csname figcapshort@#1\endcsname\else\figcaption{#1}\fi}
+\expandafter\def\csname figcap@progress\endcsname{Accuracy y mean recall de validación del modelo que se conserva tras cada paso (media de 3 semillas hasta VGG16-BN; una semilla en transfer learning, DEC-022). Los dos primeros pasos de la CNN eligieron la época por mean recall (antes de DEC-019).}
+\expandafter\def\csname figcapshort@progress\endcsname{Val accuracy (etiquetas) y mean recall tras cada paso.}
+\expandafter\def\csname figcap@res_depth\endcsname{Accuracy de validación de la CNN propia según la resolución de entrada, una línea por número de bloques convolucionales (media de 3 semillas, banda = mínimo-máximo; 27 runs). Con 3 bloques, subir la resolución no ayuda; con más bloques, sí: el campo receptivo debe crecer con la imagen.}
+\expandafter\def\csname figcapshort@res_depth\endcsname{Val accuracy por resolución y profundidad (3 semillas).}
+\expandafter\def\csname figcap@scratch_archs\endcsname{Accuracy de validación de las arquitecturas conocidas entrenadas desde cero a 112 px, frente a la CNN propia (media $\pm$ desviación de 3 semillas; trazo discontinuo = train). VGG16 sin BatchNorm colapsa en 2 de las 3 semillas; con BN entrena. Todas empatan hacia 0,80.}
+\expandafter\def\csname figcapshort@scratch_archs\endcsname{Val accuracy desde cero (3 semillas; discontinua = train).}
+\expandafter\def\csname figcap@transfer_spectrum\endcsname{Accuracy de validación de cada backbone en tres niveles de transferencia: entrenado desde cero (misma arquitectura, media de 3 semillas; VGG16 con BN), features congeladas con una sonda lineal (EXP-052) y fine-tuning completo (una semilla; VGG16 con lr 1e-4). La línea discontinua es el mejor modelo desde cero. Las features congeladas quedan siempre por debajo de entrenar desde cero; el fine-tuning lo supera en todos los backbones.}
+\expandafter\def\csname figcapshort@transfer_spectrum\endcsname{Val accuracy por backbone: desde cero, congelado y fine-tuning.}
+\expandafter\def\csname figcap@convergence\endcsname{Accuracy por época de ResNet50 entrenada desde cero (media de 3 semillas, banda = mínimo-máximo) y con pesos de ImageNet (una semilla), con la misma receta: validación continua, train discontinua. El preentreno parte de más arriba, llega antes y a más.}
+\expandafter\def\csname figcapshort@convergence\endcsname{Accuracy por época: desde cero frente a preentrenada (continua = val).}
+\expandafter\def\csname figcap@per_class_recall\endcsname{Recall de validación por clase del mejor modelo desde cero (VGG16 con BN, media de 3 semillas) y del modelo final de transfer learning (ensemble de 3 DINOv3-L, EXP-064). Las 13 clases.}
+\expandafter\def\csname figcapshort@per_class_recall\endcsname{Recall por clase: mejor modelo desde cero frente al final de TL.}
+\expandafter\def\csname figcap@confusion\endcsname{Matriz de confusión de validación del modelo final (ensemble de 3 DINOv3-L con stochastic depth, EXP-064), normalizada por filas. Los errores que quedan se concentran entre vehículos: Truck, Small car, Bus y Dump truck.}
+\expandafter\def\csname figcapshort@confusion\endcsname{Matriz de confusión del modelo final (validación, por filas).}

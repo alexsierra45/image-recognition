@@ -1983,6 +1983,26 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
   - `cv_test_probs(prefix)`: media de las probabilidades de test de los 5 modelos de los folds, reconstruidos desde `experiments/configs/<prefix>.json` y su `.weights.h5`;
   - `submit_cv(exp_id, prefixes, w, tau)` (EXP-073): mismo formato de zip que EXP-065. Es código nuevo; `_submit` no se toca.
 
+### CHG-049: Informe y slides conjuntos de las entregas 3 y 4, y ampliación de las herramientas de informes (2026-11-06)
+- **Qué:** `reports/delivery_03_04/` (DEC-021) con `delivery.yaml`, `figure_specs.yaml`, `drafts/` y `review_notes.md`; `make bundle D=03_04` da 0 errores. Informe de ~9,3 páginas estimadas (el usuario pidió 8-10) y slides de 9 frames de contenido con 9,8 min de notas (presentación de 10 min).
+- **Historia:** ffNN de la entrega 2 (0,643) → CNN propia (convolución, resolución × profundidad, desplazamientos) → arquitecturas conocidas desde cero, empatadas hacia 0,80 → TTA y ensemble (envío de la entrega 3, test 81,65 %) → espectro de transferencia → fine-tuning → DINOv3-L con stochastic depth (0,857; envío EXP-065, test 85,20 %). El TL llega hasta la entrega 4; la entrega 5 queda fuera (decisión del usuario).
+- **7 figuras**, todas nuevas o redibujadas: `progress`, `res_depth`, `scratch_archs`, `transfer_spectrum`, `convergence`, `per_class_recall` y `confusion` (del ensemble enviado, DEC-012).
+- **Cambios en `scripts/`**, todos opcionales; las entregas 1 y 2 regeneran exactamente igual que antes de tocarlos (comprobado comparando `generated/` y las figuras):
+  - `build_results.py`:
+    - `json_values` (un número de cualquier json de `experiments/` por ruta con puntos);
+    - `constants` (cifras de fuera de `experiments/`, como las notas del challenge, con `source` obligatorio);
+    - `run_scope` (ISS-025) y `seed-noise-acc-pp`;
+    - `confusion_ensemble`;
+    - ensembles sin métricas de train;
+    - modelo final de una sola semilla.
+  - `build_figures.py`:
+    - tipo nuevo `transfer_spectrum` (desde cero / sonda lineal / fine-tuning por backbone);
+    - `confusion` y `per_class_recall` desde un ensemble;
+    - `progress` con nombres de paso, separadores y etiquetas de accuracy;
+    - `group_sweep` con varios `exp_id`, grupos de tipo lista, métrica de accuracy y media de semillas;
+    - leyenda arriba en `per_class_recall`.
+- **Pendiente** (`review_notes.md`): el notebook de la entrega 4 debe reproducir el modelo de EXP-065; compilar en Overleaf.
+
 ### CHG-048: Borrado de los pesos que ya no se necesitan (2026-10-29)
 - **Por qué:** `experiments/models/` ocupaba 135,6 GB de la cuota de 1 TB del grupo, que no tiene copia de seguridad. Los pesos no se versionan (DEC-003). A petición del usuario («borra los pesos de los modelos que no tengan sentido mantener»).
 - **Borrados (17 ficheros, 65 GB):**
@@ -2092,6 +2112,18 @@ EXP-062 (trabajo 1351297) falló a los 49 s: `DINOV3DropPath` fija la forma del 
 
 ### ISS-023: `--gres=gpu:1` puede asignar una V100 de 16 GB, donde DINOv3-L no entrena · resuelta (pedir `gpu:a100:1` o `gpu:l40s:1`)
 El trabajo 1351925 (EXP-066 fold 2) cayó en r2n5, con una Tesla V100-PCIE-16GB, y falló en el primer paso: cuDNN no encontró ningún algoritmo para la convolución del patch embedding («No algorithm worked», estado 5003). La causa probable es la falta de memoria (DINOv3-L, float32, batch 32) o la compatibilidad de esa arquitectura con TF 2.21. En la entrega 4 siempre había tocado una A100 por azar. **Resolución:** los trabajos de DINOv3-L piden el tipo de GPU de forma explícita. El fold 2 se reenvió como 1351931 (A100).
+
+### ISS-025: Las cifras globales de un informe cambian al añadir experimentos · resuelta para las entregas nuevas (→ CHG-049, `run_scope`)
+Al regenerar las entregas 1 y 2 (2026-11-06) cambiaban:
+- `n-runs` / `n-experiments` (236 → 525);
+- `seed-noise-pp` (1,5 → 5,1 pp);
+- un min recall en la tercera cifra (0,243 → 0,244).
+
+`build_results.py` calculaba el ruido entre semillas y el número de runs sobre todo `experiments.csv`, y los runs posteriores (incluido el colapso de VGG16, con std 0,32) inflan el ruido. **Resolución:**
+- las entregas 1 y 2 **no se regeneran** (se deshizo la regeneración con `git checkout`; su `generated/` publicado no cambia);
+- las entregas nuevas declaran `run_scope: {from, to}` en `delivery.yaml`.
+
+Aun con el rango 29-65, el ruido global de accuracy sale 6,9 pp por el colapso de VGG16, así que el informe 03_04 no lo cita: usa la desviación de cada variante. El 0,243 → 0,244 viene de una fila de `experiments.csv` reescrita después, y no se corrige.
 
 ### ISS-024: La LLRD no encontraba los bloques de DINOv3 en el modelo real · resuelta (→ CHG-046, corrección de `llrd_block`)
 Los trabajos 1351935 y 1351936 (EXP-067, folds 4 y 5) se pararon al construir el optimizador. Fue la salvaguarda de CHG-046 («no encoder blocks found»), no un fallo del entrenamiento: no llegó a correr ningún paso. Causa: `from_preset` crea el backbone con el nombre `dinov3_backbone`, y keras-hub antepone ese nombre a sus capas (`dinov3_backbone_encoder/layers_i/…`, `dinov3_backbone_embeddings/…`). El test usaba un backbone sin nombre, con rutas `encoder/…`, y el patrón solo aceptaba `encoder/` al principio de la ruta o después de una `/`. **Resolución:** el patrón acepta también `_encoder/` y `_embeddings/`, y el test construye el backbone con `name='dinov3_backbone'`, como `from_preset`; los 6 tests vuelven a pasar. Los folds 4 y 5 se reenviaron (1351942 y 1351943); los folds 1-3, todavía en cola, arrancarán con el código corregido. **Lección**, la misma que la de ISS-022: el test tiene que reproducir el objeto real, no uno parecido.

@@ -1,0 +1,181 @@
+# Deliveries 3 and 4 (DEC-021): one report and one deck for both. Story: the delivery-2 ffNN -> CNN trained from scratch
+# (delivery 3, EXP-029..EXP-051) -> transfer learning (delivery 4, EXP-052..EXP-065). Main metric: validation accuracy
+# (DEC-019); mean recall as a diagnostic. Same stratified 90/10 split since EXP-001, so every number is comparable.
+# Delivery 5 (5-fold CV, EXP-066+) is out of scope (decision of the user, 2026-11-06).
+number: 3
+title_es: "Clasificación de objetos en imágenes aéreas: de la CNN desde cero al transfer learning"
+short_title_es: "CNN y transfer learning"
+subtitle_es: "Entregas 3 y 4: CNN desde cero y transfer learning"
+date: auto
+baseline_experiment: EXP-021_final       # final model of delivery 2 (ffNN, 16 px)
+final_experiment: EXP-062_dinov3_l_web_dp0.2
+previous_delivery: 2
+run_scope: {from: 29, to: 65}            # global statistics (seed noise, run count) only over the runs of deliveries 3-4 (ISS-025)
+
+format: {metric: 3, std: 3, pp: 1, seconds: 1, ratio: 1, pct: 0}
+
+# The steps of the story (configuration kept after each one). Phases 1-2 chose the epoch by mean recall (before DEC-019).
+phases:
+  - {phase: 0, variant: EXP-021_final, key: phase0, tick: "ffNN 16 px (D2)", label_es: "Punto de partida: ffNN de la entrega 2 (EXP-021)"}
+  - {phase: 1, variant: EXP-029_cnn16_bs64, key: phase1, tick: "CNN 16 px", label_es: "CNN de 3 bloques con la misma entrada de 16 px (EXP-029)"}
+  - {phase: 2, variant: EXP-031_r32_b4, key: phase2, tick: "CNN 32 px, 4 blocks", label_es: "Entrada de 32 px y 4 bloques (EXP-030, EXP-031)"}
+  - {phase: 3, variant: EXP-042_shift2, key: phase3, tick: "+ shifts ±2 px", label_es: "Criterio de accuracy y desplazamientos de ±2 px (EXP-040, EXP-042)"}
+  - {phase: 4, variant: EXP-043_cnn112, key: phase4, tick: "CNN 112 px, 5 blocks", label_es: "CNN propia a 112 px y 5 bloques (EXP-043)"}
+  - {phase: 5, variant: EXP-045_vgg16_bn, key: phase5, tick: "VGG16-BN scratch", label_es: "Mejor arquitectura conocida desde cero: VGG16 con BN (EXP-045)"}
+  - {phase: 6, variant: EXP-055_resnet50, key: phase6, tick: "ResNet50 ImageNet", label_es: "ResNet50 preentrenada en ImageNet, fine-tuning (EXP-055)"}
+  - {phase: 7, variant: EXP-059_efficientnet_v2_s, key: phase7, tick: "EfficientNetV2-S", label_es: "Mejor CNN preentrenada: EfficientNetV2-S (EXP-059)"}
+  - {phase: 8, variant: EXP-060_dinov3_l_web, key: phase8, tick: "DINOv3-L (web)", label_es: "ViT autosupervisado DINOv3-L, preentreno web (EXP-060)"}
+  - {phase: 9, variant: EXP-062_dinov3_l_web_dp0.2, key: final, tick: "+ stochastic depth", label_es: "Modelo final: DINOv3-L con stochastic depth 0,2 (EXP-062)"}
+
+variants:
+  cnn16-bs256: EXP-029_cnn16_bs256
+  r32-b3: EXP-030_r32
+  r112-b5: EXP-031_r112_b5
+  r112-b3: EXP-030_r112
+  r64-b4: EXP-031_r64_b4
+  bs128: EXP-032_bs128
+  acc-base: EXP-040_base
+  logitadj: EXP-041_logitadj1
+  oversample: EXP-041_over0.5
+  vgg16-scratch: EXP-044_vgg16
+  resnet50-scratch: EXP-044_resnet50
+  inception-scratch: EXP-044_inception_v3
+  resnet50-ft: EXP-055_resnet50
+  inception-ft: EXP-055_inception_v3
+  vgg16-ft-lr1e-3: EXP-055_vgg16
+  vgg16-ft: EXP-058_vgg16_lr0.0001
+  resnet50-lp: EXP-056_resnet50_lp
+  resnet50-lpft: EXP-056_resnet50_lpft
+  resnet50-bnfrozen: EXP-057_resnet50_bnfrozen_fix
+  densenet: EXP-059_densenet121
+  convnext: EXP-059_convnext_tiny
+  vitb: EXP-060_vit_b16
+  dinov2: EXP-060_dinov2_b
+  dinov3-sat: EXP-060_dinov3_l_sat
+  dinov3-lr1e-5: EXP-061_dinov3_l_web_lr1e-5
+  bag-members: EXP-064_bag_dinov3_dp
+
+deltas:
+  - {key: gain-conv, a: phase1, b: phase0, metric: val_acc}
+  - {key: gain-res-depth, a: phase2, b: phase1, metric: val_acc}
+  - {key: gain-shift, a: phase3, b: acc-base, metric: val_acc}
+  - {key: loss-logitadj, a: logitadj, b: acc-base, metric: val_acc}
+  - {key: gain-logitadj-mr, a: logitadj, b: acc-base, metric: mean_recall}
+  - {key: gain-112, a: phase4, b: phase3, metric: val_acc}
+  - {key: gain-vgg-bn, a: phase5, b: vgg16-scratch, metric: val_acc}
+  - {key: gain-resnet-ft, a: resnet50-ft, b: resnet50-scratch, metric: val_acc}
+  - {key: gain-inception-ft, a: inception-ft, b: inception-scratch, metric: val_acc}
+  - {key: gain-vgg-ft, a: vgg16-ft, b: phase5, metric: val_acc}
+  - {key: gain-vgg-lr, a: vgg16-ft, b: vgg16-ft-lr1e-3, metric: val_acc}
+  - {key: loss-lpft, a: resnet50-lpft, b: resnet50-ft, metric: val_acc}
+  - {key: loss-bnfrozen, a: resnet50-bnfrozen, b: resnet50-ft, metric: val_acc}
+  - {key: gain-effnet, a: phase7, b: resnet50-ft, metric: val_acc}
+  - {key: gain-dinov3, a: phase8, b: resnet50-ft, metric: val_acc}
+  - {key: gain-dinov3-vs-effnet, a: phase8, b: phase7, metric: val_acc}
+  - {key: loss-sat, a: dinov3-sat, b: phase8, metric: val_acc}
+  - {key: loss-lr1e-5, a: dinov3-lr1e-5, b: phase8, metric: val_acc}
+  - {key: gain-dp, a: final, b: phase8, metric: val_acc}
+  - {key: gain-dp-mr, a: final, b: phase8, metric: mean_recall}
+  - {key: gain-dp-min, a: final, b: phase8, metric: min_recall}
+  - {key: drop-train-dp, a: phase8, b: final, metric: train_acc}
+  - {key: gain-tl-total, a: final, b: phase5, metric: val_acc}
+  - {key: loss-r112-b3, a: r112-b3, b: r32-b3, metric: val_acc}
+  - {key: gain-dinov3-vs-dinov2, a: phase8, b: dinov2, metric: val_acc}
+  - {key: gain-dinov2-vs-vitb, a: dinov2, b: vitb, metric: val_acc}
+  - {key: gain-total, a: final, b: phase0, metric: val_acc}
+  - {key: gain-scratch-total, a: phase5, b: phase0, metric: val_acc}
+
+ratios:
+  - {key: params-vgg-vs-cnn, a: phase5, b: phase4, metric: params}
+  - {key: params-resnet-vs-cnn, a: resnet50-scratch, b: phase4, metric: params}
+
+# Numbers from json files of experiments/ (probes, ensembles with another layout).
+json_values:
+  - {key: probe-dinov3-web, file: probes/EXP-052.json, path: final.dinov3_l_web.acc}
+  - {key: probe-dinov3-sat, file: probes/EXP-052.json, path: final.dinov3_l_sat.acc}
+  - {key: probe-resnet50, file: probes/EXP-052.json, path: final.resnet50.acc}
+  - {key: probe-vgg16, file: probes/EXP-052.json, path: final.vgg16.acc}
+  - {key: probe-vitb, file: probes/EXP-052.json, path: final.vit_b16.acc}
+  - {key: probe-convnext, file: probes/EXP-052.json, path: final.convnext_tiny.acc}
+  - {key: probe-resnet50-stage4, file: probes/EXP-052.json, path: depth.resnet50.imagenet.3.acc}
+  - {key: probe-resnet50-stage5, file: probes/EXP-052.json, path: depth.resnet50.imagenet.4.acc}
+  - {key: probe-resnet50-stage4-random, file: probes/EXP-052.json, path: depth.resnet50.random.3.acc}
+  - {key: clip-zeroshot, file: probes/EXP-054.json, path: zero_shot.ensemble.acc}
+  - {key: clip-probe, file: probes/EXP-054.json, path: linear_probe.acc}
+  - {key: ens12-tta, file: ensembles/EXP-048.json, path: candidate.val_tta.acc}
+  - {key: ens12-tta-mr, file: ensembles/EXP-048.json, path: candidate.val_tta.mean_recall}
+  - {key: ens12-plain, file: ensembles/EXP-048.json, path: candidate.val_plain.acc}
+  - {key: final-ens-truck, file: ensembles/EXP-064_ens_bag.json, path: val.recall.3}
+  - {key: final-ens-bus, file: ensembles/EXP-064_ens_bag.json, path: val.recall.2}
+  - {key: final-ens-dump, file: ensembles/EXP-064_ens_bag.json, path: val.recall.6}
+  - {key: final-ens-helipad, file: ensembles/EXP-064_ens_bag.json, path: val.recall.9}
+  - {key: final-ens-excavator, file: ensembles/EXP-064_ens_bag.json, path: val.recall.7}
+
+# Numbers that are not in experiments/: challenge scores of the submitted zips (LOGBOOK EXP-051, EXP-065).
+constants:
+  - {key: test-d3-acc, value: 81.65, decimals: 2, source: "challenge score of submissions/EXP-051 (LOGBOOK EXP-051)"}
+  - {key: test-d4-acc, value: 85.20, decimals: 2, source: "challenge score of submissions/EXP-065, given by the user 2026-11-06 (LOGBOOK EXP-065)"}
+  - {key: test-d4-precision, value: 85.61, decimals: 2, source: "challenge score of submissions/EXP-065 (LOGBOOK EXP-065)"}
+  - {key: test-d4-recall, value: 84.74, decimals: 2, source: "challenge score of submissions/EXP-065 (LOGBOOK EXP-065)"}
+  - {key: test-d3-nb-acc, value: 78.65, decimals: 2, source: "challenge score of the delivery-3 notebook model, own CNN + TTA (LOGBOOK CHG-036)"}
+  - {key: test-below-val, value: 0.51, decimals: 1, source: "100 * final-ens-val-acc (0.8571, ensembles/EXP-064_ens_bag.json) - test-d4-acc (85.20), pp"}
+  - {key: test-gain, value: 3.55, decimals: 2, source: "85.20 - 81.65 (constants test-d4-acc, test-d3-acc)"}
+
+ensembles:
+  - {key: tta-cnn-ens, id: EXP-046_ens_rot90_shift4_EXP-043}   # the 3 seeds of the own CNN at 112 px, each with TTA
+  - {key: dinov3-tta, id: EXP-063_tta_dinov3_web}
+  - {key: vit-pair, id: EXP-063_ens_vit2}
+  - {key: tl10, id: EXP-063_ens_tl10}
+  - {key: final-ens, id: EXP-064_ens_bag}                      # the submitted recipe (EXP-065 = these 3 retrained on all data)
+
+ensemble_groups:
+  - {key: tta-cnn, ids: [EXP-046_rot90_shift4_EXP-043_cnn112, EXP-046_rot90_shift4_EXP-043_cnn112_seed2, EXP-046_rot90_shift4_EXP-043_cnn112_seed3]}
+
+confusion_ensemble: EXP-064_ens_bag
+confusions:
+  - {actual: Truck, pred: Small car}
+  - {actual: Truck, pred: Dump truck}
+  - {actual: Truck, pred: Bus}
+  - {actual: Bus, pred: Truck}
+
+class_recalls:
+  - {variant: phase5, class: Truck}
+  - {variant: phase5, class: Helipad}
+  - {variant: phase5, class: Dump truck}
+  - {variant: phase5, class: Excavator}
+  - {variant: phase0, class: Truck}
+
+tables:
+  - name: scratch_archs
+    columns: [label, seeds, val_acc, mean_recall, train_acc, params, epochs]
+    align: lcccccc
+    rows:
+      - {label: "CNN propia, 112 px (EXP-043)", variant: EXP-043_cnn112}
+      - {label: "VGG16 (EXP-044)", variant: EXP-044_vgg16}
+      - {label: "VGG16 con BN (EXP-045)", variant: EXP-045_vgg16_bn}
+      - {label: "ResNet50 (EXP-044)", variant: EXP-044_resnet50}
+      - {label: "InceptionV3 (EXP-044)", variant: EXP-044_inception_v3}
+  - name: transfer_variants
+    columns: [label, val_acc, mean_recall, train_acc, params, epochs]
+    align: lccccc
+    rows:
+      - {label: "ResNet50, fine-tuning completo (EXP-055)", variant: EXP-055_resnet50}
+      - {label: "ResNet50, solo la cabeza (EXP-056)", variant: EXP-056_resnet50_lp}
+      - {label: "ResNet50, LP-FT (EXP-056)", variant: EXP-056_resnet50_lpft}
+      - {label: "ResNet50, BN congelada (EXP-057)", variant: EXP-057_resnet50_bnfrozen_fix}
+      - {label: "VGG16, lr 1e-3 (EXP-055)", variant: EXP-055_vgg16}
+      - {label: "VGG16, lr 1e-4 (EXP-058)", variant: EXP-058_vgg16_lr0.0001}
+      - {label: "InceptionV3 (EXP-055)", variant: EXP-055_inception_v3}
+      - {label: "DenseNet121 (EXP-059)", variant: EXP-059_densenet121}
+      - {label: "EfficientNetV2-S (EXP-059)", variant: EXP-059_efficientnet_v2_s}
+      - {label: "ConvNeXt-T (EXP-059)", variant: EXP-059_convnext_tiny}
+      - {label: "ViT-B/16 (EXP-060)", variant: EXP-060_vit_b16}
+      - {label: "DINOv2-B (EXP-060)", variant: EXP-060_dinov2_b}
+      - {label: "DINOv3-L satélite (EXP-060)", variant: EXP-060_dinov3_l_sat}
+      - {label: "DINOv3-L web (EXP-060)", variant: EXP-060_dinov3_l_web}
+      - {label: "DINOv3-L web, lr 1e-5 (EXP-061)", variant: EXP-061_dinov3_l_web_lr1e-5}
+      - {label: "DINOv3-L web, stochastic depth 0,2 (EXP-062)", variant: EXP-062_dinov3_l_web_dp0.2}
+
+key_messages_es:
+  - "La convolución, no la resolución, es el gran salto sobre la ffNN; desde cero todas las arquitecturas empatan hacia 0,80."
+  - "Las features congeladas no bastan: el transfer learning funciona con fine-tuning completo, y el preentreno autosupervisado a gran escala (DINOv3) es lo que más aporta."

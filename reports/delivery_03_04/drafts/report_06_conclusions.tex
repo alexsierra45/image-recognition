@@ -1,0 +1,57 @@
+% Fuentes: LOGBOOK.md EXP-029..EXP-065. Bibliografía: LOGBOOK.md, "Referencias externas".
+\section{Conclusiones y siguientes pasos}
+\begin{itemize}
+  \item \textbf{Desde cero, el salto lo dio la convolución.} Con la misma entrada de 16 píxeles y menos parámetros, la
+  CNN gana \res{gain-conv}~pp a la red densa. Después, la resolución solo ayuda si la red es lo bastante profunda para
+  cubrir el objeto con su campo receptivo, y la única regularización que mejora de forma consistente son los
+  desplazamientos. Las arquitecturas conocidas no superan a una CNN pequeña: todas empatan hacia
+  \res{phase5-val-acc}, y lo que añade algo es combinarlas (ensemble con TTA, \res{ens12-tta}).
+  \item \textbf{En \emph{transfer learning}, congelar no basta.} Las features de ImageNet congeladas quedan por debajo de
+  entrenar desde cero, porque las imágenes aéreas están lejos de ese dominio. El \emph{fine-tuning} completo, con una
+  \emph{learning rate} baja y la BatchNorm adaptada, supera a desde cero en todos los backbones y converge en menos
+  de la mitad de épocas.
+  \item \textbf{El preentreno pesa más que la arquitectura.} El mayor salto viene de DINOv3-L, autosupervisado a gran
+  escala (+\res{gain-dinov3}~pp sobre ResNet50). DINOv3-L es también mucho más grande; pero, a igualdad de
+  arquitectura, el preentreno autosupervisado supera al supervisado (DINOv2-B frente a ViT-B/16) y el web al de
+  satélite. Este último resultado contradice la intuición de que un dominio más parecido transfiere mejor.
+  \item \textbf{Resultado:} \res{final-val-acc} en validación y \res{test-d4-acc}~\% en el test, frente a
+  \res{test-d3-acc}~\% de la entrega 3.
+  \item \textbf{Limitaciones.} En \emph{transfer learning} se exploró con una semilla, así que las diferencias de
+  menos de 1~pp (\emph{stochastic depth}, ensembles, TTA) no son concluyentes; se decidió con ellas solo cuando además
+  mejoraban algo más sólido, como la brecha con el entrenamiento o el recall mínimo. Comparar ViT a 224 píxeles con CNN
+  a 112 no es un experimento de un solo factor.
+  \item \textbf{Siguientes pasos.} El error restante está entre vehículos que se distinguen por su tamaño, información
+  que el recorte no conserva, más que en la capacidad del modelo. La entrega 5 refinará el modelo final con una
+  validación más fiable (validación cruzada) y analizará esos errores.
+\end{itemize}
+
+Todas las cifras proceden de \texttt{experiments/} (\texttt{experiments.csv}, el historial de cada run y los
+ficheros de ensembles y sondas), salvo las notas del challenge; el razonamiento de cada decisión está en la bitácora
+del proyecto.
+
+\begin{thebibliography}{99}\small
+\bibitem{xview} D. Lam et al. \emph{xView: Objects in Context in Overhead Imagery}. arXiv:1802.07856, 2018.
+\bibitem{goodfellow} I. Goodfellow, Y. Bengio, A. Courville. \emph{Deep Learning}. MIT Press, 2016.
+\bibitem{lin} M. Lin, Q. Chen, S. Yan. \emph{Network In Network}. ICLR, 2014.
+\bibitem{luo} W. Luo, Y. Li, R. Urtasun, R. Zemel. \emph{Understanding the Effective Receptive Field in Deep Convolutional Neural Networks}. NeurIPS, 2016.
+\bibitem{menon} A. Menon, S. Jayasumana, A. Rawat, H. Jain, A. Veit, S. Kumar. \emph{Long-tail learning via logit adjustment}. ICLR, 2021.
+\bibitem{zhong} Z. Zhong, L. Zheng, G. Kang, S. Li, Y. Yang. \emph{Random Erasing Data Augmentation}. AAAI, 2020.
+\bibitem{mixup} H. Zhang, M. Cisse, Y. Dauphin, D. Lopez-Paz. \emph{mixup: Beyond Empirical Risk Minimization}. ICLR, 2018.
+\bibitem{cutmix} S. Yun, D. Han, S. Oh, S. Chun, J. Choe, Y. Yoo. \emph{CutMix: Regularization Strategy to Train Strong Classifiers with Localizable Features}. ICCV, 2019.
+\bibitem{vgg} K. Simonyan, A. Zisserman. \emph{Very Deep Convolutional Networks for Large-Scale Image Recognition}. ICLR, 2015.
+\bibitem{resnet} K. He, X. Zhang, S. Ren, J. Sun. \emph{Deep Residual Learning for Image Recognition}. CVPR, 2016.
+\bibitem{inception} C. Szegedy, V. Vanhoucke, S. Ioffe, J. Shlens, Z. Wojna. \emph{Rethinking the Inception Architecture for Computer Vision}. CVPR, 2016.
+\bibitem{ioffe} S. Ioffe, C. Szegedy. \emph{Batch Normalization: Accelerating Deep Network Training by Reducing Internal Covariate Shift}. ICML, 2015.
+\bibitem{lakshminarayanan} B. Lakshminarayanan, A. Pritzel, C. Blundell. \emph{Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles}. NeurIPS, 2017.
+\bibitem{krizhevsky} A. Krizhevsky, I. Sutskever, G. Hinton. \emph{ImageNet Classification with Deep Convolutional Neural Networks}. NeurIPS, 2012.
+\bibitem{kornblith} S. Kornblith, J. Shlens, Q. Le. \emph{Do Better ImageNet Models Transfer Better?} CVPR, 2019.
+\bibitem{clip} A. Radford et al. \emph{Learning Transferable Visual Models From Natural Language Supervision}. ICML, 2021.
+\bibitem{yosinski} J. Yosinski, J. Clune, Y. Bengio, H. Lipson. \emph{How transferable are features in deep neural networks?} NeurIPS, 2014.
+\bibitem{kumar} A. Kumar, A. Raghunathan, R. Jones, T. Ma, P. Liang. \emph{Fine-Tuning can Distort Pretrained Features and Underperform Out-of-Distribution}. ICLR, 2022.
+\bibitem{adabn} Y. Li, N. Wang, J. Shi, J. Liu, X. Hou. \emph{Revisiting Batch Normalization For Practical Domain Adaptation}. arXiv:1603.04779, 2016.
+\bibitem{vit} A. Dosovitskiy et al. \emph{An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale}. ICLR, 2021.
+\bibitem{dinov2} M. Oquab et al. \emph{DINOv2: Learning Robust Visual Features without Supervision}. TMLR, 2024.
+\bibitem{dinov3} O. Siméoni et al. \emph{DINOv3}. arXiv:2508.10104, 2025.
+\bibitem{stochdepth} G. Huang, Y. Sun, Z. Liu, D. Sedra, K. Weinberger. \emph{Deep Networks with Stochastic Depth}. ECCV, 2016.
+\bibitem{howtovit} A. Steiner, A. Kolesnikov, X. Zhai, R. Wightman, J. Uszkoreit, L. Beyer. \emph{How to train your ViT? Data, Augmentation, and Regularization in Vision Transformers}. TMLR, 2022.
+\end{thebibliography}

@@ -1,0 +1,214 @@
+% Fuentes: LOGBOOK.md EXP-029..EXP-065; DEC-015..DEC-022. Bibliografía: LOGBOOK.md, "Referencias externas".
+\section{Decisiones y resultados}
+El Cuadro~\ref{tab:phases} recoge el modelo que se conserva tras cada paso; la primera parte (pasos 1--5) es la
+entrega 3 y la segunda (6--9), la entrega 4. No se incluyen todos los experimentos de la bitácora, solo los que
+explican cada decisión; los descartados se mencionan donde ayudan a justificarla.
+
+\begin{table}[h]
+  \centering\small
+  \safetable{generated/tables/phase_summary}
+  \caption{Modelo que se conserva tras cada paso (validación; media $\pm$ desviación típica con 3 semillas, una sola
+  semilla en \emph{transfer learning}).}
+  \label{tab:phases}
+\end{table}
+
+% =====================================================================================================================
+\subsection*{Parte A. Redes convolucionales desde cero (entrega 3)}
+
+\subsection{La convolución con la misma entrada que la red densa}
+\decisionpoint{Si el límite de la entrega 2 era la falta de pesos compartidos, una CNN con la misma entrada de
+$16\times16$ debería superar a la red densa sin necesitar más píxeles ni más parámetros.}
+{Una CNN de 3 bloques (dos convoluciones $3\times3$ con BatchNorm y LeakyReLU, y \emph{max pooling}, por bloque; 32,
+64 y 128 filtros) con cabeza de \emph{global average pooling}~\cite{lin} tiene \res{phase1-params} parámetros, frente a
+los \res{phase0-params} de la red densa.}
+{\res{phase1-val-acc}~$\pm$~\res{phase1-val-acc-std} frente a \res{phase0-val-acc}: +\res{gain-conv}~pp con
+menos parámetros. El batch de 64 y el de 256 empatan (\res{cnn16-bs256-val-acc}).}
+{Es el salto más grande del proyecto, y viene del sesgo inductivo de la convolución~\cite{goodfellow}, no de ver más
+información. La CNN pasa a ser la base.}
+
+\subsection{Resolución y profundidad: el campo receptivo}
+\decisionpoint{Una CNN comparte pesos entre posiciones, así que, a diferencia de la red densa, debería aprovechar
+más resolución sin multiplicar sus parámetros.}
+{Con 3 bloques, subir de 32 a 112 píxeles \emph{empeora} la \emph{accuracy} de \res{r32-b3-val-acc} a
+\res{r112-b3-val-acc} (\res{loss-r112-b3}~pp). Se probó entonces una rejilla de profundidad $\{3,4,5\}$ por resolución
+$\{32,64,112\}$, con 3 semillas por celda (Figura~\ref{fig:resdepth}).}
+{La resolución y la profundidad interactúan: con 4 o 5 bloques la curva deja de caer, y a 112 píxeles 5 bloques
+llegan a \res{r112-b5-val-acc}. Con 3 bloques, el campo receptivo a 112 píxeles cubre solo una parte del objeto, y el
+campo receptivo efectivo es aún menor que el teórico~\cite{luo}. A 32 píxeles, 4 bloques dan \res{phase2-val-acc}.}
+{Se itera a 32 píxeles con 4 bloques, porque es mucho más barato y queda a menos de 1~pp, y se reserva la versión de
+112 píxeles con 5 bloques para comparar en igualdad con las arquitecturas conocidas, que necesitan esa resolución.}
+
+\begin{figure}[t]
+  \centering
+  \safegraphics[width=0.7\linewidth]{figures/res_depth.png}{Resolución por profundidad}
+  \caption{\figcaption{res_depth}}
+  \label{fig:resdepth}
+\end{figure}
+
+\textbf{Optimización y capacidad.} Sobre esa base se probaron la \emph{learning rate} ($\times0{,}5$ y $\times2$),
+el batch (32 y 128), la anchura, el número de convoluciones por bloque, el tipo de reducción espacial y una cabeza
+\emph{Flatten}. Todas las variantes empatan dentro del ruido entre semillas; solo se adopta el batch de 128
+(\res{bs128-val-acc}), por velocidad.
+
+\subsection{Criterio de \emph{accuracy}: desbalance y regularización}
+\decisionpoint{Con el \emph{mean recall} como criterio, tratar el desbalance era lo que más ayudaba. Al pasar a la
+\emph{accuracy}, que es la métrica del challenge, esa decisión debía revisarse; y la regularización con
+\emph{augmentation} geométrica debería seguir funcionando, porque los objetos no tienen orientación ni posición
+fijas.}
+{Repitiendo con el nuevo criterio (\res{acc-base-val-acc}), el \emph{logit adjustment}~\cite{menon} sube el
+\emph{mean recall} +\res{gain-logitadj-mr}~pp pero baja la \emph{accuracy} \res{loss-logitadj}~pp, y el
+sobremuestreo empata (\res{oversample-val-acc}). De los regularizadores cribados (desplazamientos, recorte con
+escala, color, \emph{Random Erasing}, \emph{Cutout}, MixUp, CutMix, Dropout en la cabeza, \emph{weight
+decay})~\cite{zhong,mixup,cutmix}, solo los desplazamientos aleatorios de $\pm2$ píxeles mejoran en las 3 semillas:
++\res{gain-shift}~pp, hasta \res{phase3-val-acc}.}
+{Era lo esperado: el \emph{logit adjustment} minimiza el error balanceado, no el error estándar~\cite{menon}, y
+sacrifica las clases grandes. Los desplazamientos imponen una invarianza válida para el problema~\cite{goodfellow}.}
+{No se trata el desbalance; se añaden desplazamientos (de $\pm7$ píxeles a 112, la misma fracción de la imagen).
+Con todo ello, la CNN propia a 112 píxeles llega a \res{phase4-val-acc}~$\pm$~\res{phase4-val-acc-std}
+(+\res{gain-112}~pp sobre 32 píxeles).}
+
+\subsection{Arquitecturas conocidas desde cero}
+\decisionpoint{VGG16~\cite{vgg}, ResNet50~\cite{resnet} e InceptionV3~\cite{inception}, más profundas y con millones
+de parámetros más, deberían superar a la CNN propia con la misma receta y a la misma resolución. Se eligen estas tres
+porque en la entrega 4 tendrán pesos de ImageNet, así que la comparación desde cero frente a preentrenada será con la
+misma arquitectura. Todas usan la misma cabeza (\emph{global average pooling} y una capa densa).}
+{VGG16 colapsa a la clase mayoritaria en 2 de las 3 semillas (\res{vgg16-scratch-val-acc}~$\pm$~\res{vgg16-scratch-val-acc-std}).
+Con BatchNorm tras cada convolución~\cite{ioffe} entrena en las 3 y llega a \res{phase5-val-acc}~$\pm$~\res{phase5-val-acc-std}
+(Figura~\ref{fig:scratch}, Cuadro~\ref{tab:scratch}).}
+{Las cuatro redes que entrenan quedan a menos de 1~pp entre sí: VGG16 con BN \res{phase5-val-acc}, InceptionV3
+\res{inception-scratch-val-acc}, ResNet50 \res{resnet50-scratch-val-acc} y la CNN propia \res{phase4-val-acc}, que
+tiene \res{params-resnet-vs-cnn} veces menos parámetros que ResNet50. VGG16 sin normalización solo entrena en una
+ventana estrecha de \emph{learning rate} que depende de la inicialización: la escala de las activaciones a lo largo de
+13 convoluciones es lo que lo impide, no la capacidad.}
+{Con \res{n-train} imágenes, la arquitectura ya no es el cuello de botella. Como ninguna gana, se combinan.}
+
+\begin{figure}[t]
+  \centering
+  \safegraphics[width=0.7\linewidth]{figures/scratch_archs.png}{Arquitecturas desde cero}
+  \caption{\figcaption{scratch_archs}}
+  \label{fig:scratch}
+\end{figure}
+
+\begin{table}[h]
+  \centering
+  \resizebox{\linewidth}{!}{\safetable{generated/tables/scratch_archs}}
+  \caption{Arquitecturas entrenadas desde cero a 112 píxeles, con la receta de la CNN propia (validación).}
+  \label{tab:scratch}
+\end{table}
+
+\subsection{Modelo de la entrega 3: TTA y ensemble}
+\decisionpoint{Si los modelos empatan pero se equivocan en imágenes distintas, promediar sus predicciones debería
+mejorar~\cite{lakshminarayanan}. Además, una imagen aérea no tiene orientación, así que promediar las predicciones de
+varias versiones transformadas de la misma imagen (\emph{test-time augmentation}, TTA~\cite{krizhevsky}) también
+debería ayudar.}
+{La TTA de 4 rotaciones $\times$ 5 posiciones sube la CNN propia de \res{tta-cnn-members-val-acc} a
+\res{tta-cnn-val-acc} (+\res{tta-cnn-gain-acc}~pp, media de 3 semillas). El ensemble de las 4 arquitecturas con 3
+semillas cada una, con TTA y pesos iguales (el candidato se fijó antes de evaluarlo), llega a \res{ens12-tta}.
+El \emph{bagging} (cada miembro con una muestra bootstrap) quedó por debajo del ensemble de semillas: cada miembro ve
+un 37~\% menos de imágenes distintas.}
+{Es el mejor resultado desde cero: +\res{gain-scratch-total}~pp sobre la red densa con el mejor modelo único
+(\res{phase5-val-acc}), y \res{ens12-tta} con el ensemble.}
+{El envío de la entrega 3 son esos 12 modelos reentrenados con entrenamiento y validación juntos, con las épocas y las
+bajadas de \emph{learning rate} de su run: \res{test-d3-acc}~\% en el test. El notebook de la entrega entrena un solo
+modelo representativo y reproducible en tiempo razonable, la CNN propia con TTA (\res{test-d3-nb-acc}~\% en el test).}
+
+% =====================================================================================================================
+\subsection*{Parte B. \emph{Transfer learning} (entrega 4)}
+
+\subsection{El espectro de transferencia: de usar el modelo tal cual a ajustarlo entero}
+\decisionpoint{Los modelos preentrenados con millones de imágenes deberían traer features útiles para nuestras
+clases. Para saber cuánto ajustarlos, se recorren tres niveles: sin entrenar nada (CLIP \emph{zero-shot}), con las
+features congeladas y una sonda lineal encima, y con \emph{fine-tuning} completo~\cite{kornblith}.}
+{CLIP~\cite{clip}, describiendo cada clase con texto, acierta \res{clip-zeroshot}: lo mismo que predecir siempre
+la clase mayoritaria (\res{majority-acc}). Con las features congeladas, el mejor de 10 backbones (DINOv3-L web)
+llega a \res{probe-dinov3-web}, y todos quedan por debajo de entrenar desde cero (\res{phase5-val-acc};
+Figura~\ref{fig:spectrum}). En ResNet50, las features de la 4.ª etapa (\res{probe-resnet50-stage4}) transfieren
+mejor que las finales (\res{probe-resnet50-stage5}), y las mismas con pesos aleatorios dan \res{probe-resnet50-stage4-random}.}
+{Las capas altas de una red de ImageNet son específicas de su tarea original~\cite{yosinski}, y nuestras imágenes,
+vistas desde arriba, están lejos de ese dominio. Con \emph{fine-tuning} completo, en cambio, todos los backbones
+superan a su versión desde cero.}
+{Se ajustan todas las capas. Las sondas sirven, además, como primera clasificación barata de los backbones.}
+
+\begin{figure}[t]
+  \centering
+  \safegraphics[width=0.95\linewidth]{figures/transfer_spectrum.png}{Espectro de transferencia}
+  \caption{\figcaption{transfer_spectrum}}
+  \label{fig:spectrum}
+\end{figure}
+
+\subsection{Cómo hacer el \emph{fine-tuning}: las mismas arquitecturas con ImageNet}
+\decisionpoint{Con la misma arquitectura y la misma receta que desde cero, partir de los pesos de ImageNet debería
+converger antes y llegar más alto.}
+{ResNet50 preentrenada llega a \res{resnet50-ft-val-acc} (+\res{gain-resnet-ft}~pp sobre la media desde cero) en la
+época \res{resnet50-ft-best-epoch}, frente a la \res{resnet50-scratch-best-epoch} desde cero
+(Figura~\ref{fig:convergence}); InceptionV3, +\res{gain-inception-ft}~pp. VGG16 con la \emph{learning rate} de
+desde cero (1e-3) se queda en \res{vgg16-ft-lr1e-3-val-acc}; con 1e-4 llega a \res{vgg16-ft-val-acc}
+(+\res{gain-vgg-lr}~pp). Dos variantes de ResNet50 empeoran (Cuadro~\ref{tab:transfer}): entrenar primero solo la
+cabeza y luego todo (LP-FT~\cite{kumar}, \res{loss-lpft}~pp) y congelar las estadísticas de BatchNorm de ImageNet
+(\res{loss-bnfrozen}~pp).}
+{El preentreno funciona como una inicialización mucho mejor, pero una \emph{learning rate} alta la destruye en las
+primeras épocas: ResNet50 e InceptionV3 ya usaban 3e-4 desde cero y la conservan, mientras que VGG16, que desde cero
+necesitaba 1e-3, tiene que bajar a 1e-4. LP-FT protege las features cuando el dominio de test difiere del de entrenamiento~\cite{kumar}, que
+no es nuestro caso. Las estadísticas de BatchNorm deben adaptarse a imágenes aéreas, cuya distribución de color y
+textura es otra~\cite{adabn}.}
+{Receta de \emph{fine-tuning}: todas las capas, BatchNorm incluida, con una \emph{learning rate} de 1e-4 o menor
+(3e-4 en las redes con BatchNorm; 3e-5 en los ViT grandes).}
+
+\begin{figure}[t]
+  \centering
+  \safegraphics[width=0.7\linewidth]{figures/convergence.png}{Convergencia de ResNet50}
+  \caption{\figcaption{convergence}}
+  \label{fig:convergence}
+\end{figure}
+
+\begin{table}[h]
+  \centering
+  \resizebox{\linewidth}{!}{\safetable{generated/tables/transfer_variants}}
+  \caption{Modelos preentrenados con \emph{fine-tuning} (validación, una semilla cada uno).}
+  \label{tab:transfer}
+\end{table}
+
+\subsection{Mejor preentreno: CNN modernas y \emph{transformers} autosupervisados}
+\decisionpoint{Si lo que transfiere es la representación aprendida, un preentreno mejor debería pesar más que la
+arquitectura. Se comparan CNN más recientes con la misma receta y \emph{Vision Transformers}~\cite{vit} con distintos
+preentrenos. Los ViT se ajustan a 224 píxeles (su resolución de preentreno) con una \emph{learning rate} de 3e-5; las
+CNN, a 112. Por eso la comparación entre familias no es de un solo factor; dentro de los ViT sí lo es: ViT-B/16
+frente a DINOv2-B (mismo tamaño, cambia el preentreno) y DINOv3-L web frente a satélite (solo cambian los datos del
+preentreno).}
+{EfficientNetV2-S y ConvNeXt-T llegan a \res{phase7-val-acc} (+\res{gain-effnet}~pp sobre ResNet50) y DenseNet121, a
+\res{densenet-val-acc}. Entre ViT del mismo tamaño, el preentreno autosupervisado DINOv2-B~\cite{dinov2} supera al
+supervisado ViT-B/16 en +\res{gain-dinov2-vs-vitb}~pp. DINOv3-L~\cite{dinov3}, autosupervisado sobre 1\,700
+millones de imágenes, llega a \res{phase8-val-acc}: +\res{gain-dinov3}~pp sobre ResNet50 y +\res{gain-dinov3-vs-effnet}~pp
+sobre la mejor CNN. Su versión preentrenada con imágenes de satélite, con la misma arquitectura, se queda en
+\res{dinov3-sat-val-acc} (\res{loss-sat}~pp).}
+{La calidad y la escala del preentreno explican más que la arquitectura. El resultado de satélite contradice la
+intuición de que un dominio parecido transfiere mejor: con las features congeladas la diferencia era mayor
+(\res{probe-dinov3-web} frente a \res{probe-dinov3-sat}) y el
+\emph{fine-tuning} la reduce, pero no la invierte. Para recortes centrados en un objeto, la diversidad del preentreno
+web pesa más que la coincidencia de dominio.}
+{Se continúa con DINOv3-L preentrenado con imágenes web.}
+
+\subsection{Regularizar DINOv3-L}
+\decisionpoint{DINOv3-L, con \res{phase8-params} parámetros, llega a su mejor época muy pronto
+(\res{phase8-best-epoch}) y después memoriza el entrenamiento. Una regularización estructural debería frenar esa
+memorización sin perder validación.}
+{Bajar la \emph{learning rate} a 1e-5 no ayuda (\res{loss-lr1e-5}~pp). \emph{Stochastic depth}~\cite{stochdepth}, que
+durante el entrenamiento salta cada bloque con una probabilidad que crece linealmente hasta 0,2 en el último (el
+regularizador habitual al ajustar ViT~\cite{howtovit}), da \res{final-val-acc}: +\res{gain-dp}~pp de
+\emph{accuracy}, +\res{gain-dp-mr}~pp de \emph{mean recall} y +\res{gain-dp-min}~pp de recall mínimo, con
+\res{drop-train-dp}~pp menos de \emph{accuracy} de entrenamiento.}
+{Con una semilla, la diferencia de \emph{accuracy} no es concluyente; lo sólido es que reduce la memorización y
+sube la clase más difícil.}
+{Es el modelo final de la entrega 4, el mejor modelo único del proyecto.}
+
+\subsection{TTA, ensembles y envío de la entrega 4}
+\decisionpoint{Como en la entrega 3, la TTA y los ensembles deberían sumar algo sobre el modelo único.}
+{La TTA no ayuda a DINOv3-L (\res{dinov3-tta-val-acc} frente a \res{phase8-val-acc}). El ensemble de DINOv3-L con
+DINOv2-B llega a \res{vit-pair-val-acc}, y el de los 10 modelos preentrenados a \res{tl10-val-acc}: diferencias de
+menos de 1~pp, dentro del ruido de una semilla. Un \emph{bagging} de 3 DINOv3-L con la receta final, cada uno con
+su muestra bootstrap y su semilla, da \res{final-ens-val-acc} (miembros: \res{bag-members-val-acc}).}
+{Ninguna combinación supera claramente al modelo único: con un modelo tan fuerte, los demás aportan poca
+diversidad. El \emph{bagging} empata con el modelo único, así que lo presentamos como equivalente, no como mejora;
+su ventaja es que promediar 3 modelos reduce la varianza del envío.}
+{El envío de la entrega 4 son esos 3 modelos reentrenados con entrenamiento y validación juntos, hasta la mejor época
+de cada uno, sin TTA.}

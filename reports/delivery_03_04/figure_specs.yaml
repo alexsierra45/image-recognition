@@ -1,0 +1,92 @@
+# Curated figures of deliveries 3-4 (one report, one deck: DEC-021). Same style as the experiment plots (plot_theme.py),
+# English labels, PNG; Spanish captions. Only figures that carry the story: ffNN -> CNN from scratch -> transfer learning.
+# Selection fixed before looking at the figures, on validation metrics only (the test is never used to decide, DEC-020).
+
+- id: progress
+  type: progress
+  options:
+    title: "From the ffNN to transfer learning: validation metrics after each step"
+    annotate: val_acc
+    height: 1.15
+    separators: [{x: 5.5, label: "transfer learning ->", y: 0.64}]
+  layout: full
+  caption_es: "Accuracy y mean recall de validación del modelo que se conserva tras cada paso (media de 3 semillas hasta VGG16-BN; una semilla en transfer learning, DEC-022). Los dos primeros pasos de la CNN eligieron la época por mean recall (antes de DEC-019)."
+  caption_slides_es: "Val accuracy (etiquetas) y mean recall tras cada paso."
+
+- id: res_depth
+  type: group_sweep
+  select:
+    exp_id: [EXP-030, EXP-031]
+    x: res
+    group: conv_blocks
+    group_labels: {"3": "3 blocks", "4": "4 blocks", "5": "5 blocks"}
+  options: {metric: val_acc, seeds: mean, show_train: false, logx: true, xticks: [32, 64, 112],
+            xlabel: "input resolution (side, px, log)", title: "Own CNN: resolution x depth (mean of 3 seeds, band = min-max)"}
+  layout: half
+  caption_es: "Accuracy de validación de la CNN propia según la resolución de entrada, una línea por número de bloques convolucionales (media de 3 semillas, banda = mínimo-máximo; 27 runs). Con 3 bloques, subir la resolución no ayuda; con más bloques, sí: el campo receptivo debe crecer con la imagen."
+  caption_slides_es: "Val accuracy por resolución y profundidad (3 semillas)."
+
+- id: scratch_archs
+  type: bars
+  select:
+    variants:
+      - {variant: EXP-043_cnn112, label: "own CNN (4.7 M)", role: baseline}
+      - {variant: EXP-044_vgg16, label: "VGG16 (14.7 M)"}
+      - {variant: EXP-045_vgg16_bn, label: "VGG16 + BN (14.7 M)"}
+      - {variant: EXP-044_resnet50, label: "ResNet50 (23.6 M)"}
+      - {variant: EXP-044_inception_v3, label: "InceptionV3 (21.8 M)"}
+  options: {metric: val_acc, title: "Known architectures from scratch at 112 px (3 seeds)"}
+  layout: half
+  caption_es: "Accuracy de validación de las arquitecturas conocidas entrenadas desde cero a 112 px, frente a la CNN propia (media ± desviación de 3 semillas; trazo discontinuo = train). VGG16 sin BatchNorm colapsa en 2 de las 3 semillas; con BN entrena. Todas empatan hacia 0,80."
+  caption_slides_es: "Val accuracy desde cero (3 semillas; discontinua = train)."
+
+- id: transfer_spectrum
+  type: transfer_spectrum
+  select:
+    probes: EXP-052
+    backbones:
+      - {label: "VGG16", scratch: EXP-045_vgg16_bn, probe: vgg16, finetune: EXP-058_vgg16_lr0.0001}
+      - {label: "ResNet50", scratch: EXP-044_resnet50, probe: resnet50, finetune: EXP-055_resnet50}
+      - {label: "InceptionV3", scratch: EXP-044_inception_v3, probe: inception_v3, finetune: EXP-055_inception_v3}
+      - {label: "EfficientNetV2-S", probe: efficientnet_v2_s, finetune: EXP-059_efficientnet_v2_s}
+      - {label: "ConvNeXt-T", probe: convnext_tiny, finetune: EXP-059_convnext_tiny}
+      - {label: "ViT-B/16", probe: vit_b16, finetune: EXP-060_vit_b16}
+      - {label: "DINOv2-B", probe: dinov2_b, finetune: EXP-060_dinov2_b}
+      - {label: "DINOv3-L sat", probe: dinov3_l_sat, finetune: EXP-060_dinov3_l_sat}
+      - {label: "DINOv3-L web", probe: dinov3_l_web, finetune: EXP-060_dinov3_l_web}
+  options:
+    title: "Transfer spectrum: from scratch vs frozen features vs fine-tuning"
+    reference: {variant: EXP-045_vgg16_bn, label: "best from scratch"}
+    ylim: [0.6, 0.93]
+    height: 1.1
+  layout: full
+  caption_es: "Accuracy de validación de cada backbone en tres niveles de transferencia: entrenado desde cero (misma arquitectura, media de 3 semillas; VGG16 con BN), features congeladas con una sonda lineal (EXP-052) y fine-tuning completo (una semilla; VGG16 con lr 1e-4). La línea discontinua es el mejor modelo desde cero. Las features congeladas quedan siempre por debajo de entrenar desde cero; el fine-tuning lo supera en todos los backbones."
+  caption_slides_es: "Val accuracy por backbone: desde cero, congelado y fine-tuning."
+
+- id: convergence
+  type: learning_curves
+  select:
+    runs:
+      - {variant: EXP-044_resnet50, label: "ResNet50 from scratch (3 seeds)"}
+      - {variant: EXP-055_resnet50, label: "ResNet50 ImageNet, fine-tuned"}
+  options: {metric: accuracy, show_train: true, title: "ResNet50: from scratch vs pre-trained (validation and train accuracy)",
+            criterion: "the same architecture and recipe, with and without ImageNet weights"}
+  layout: half
+  caption_es: "Accuracy por época de ResNet50 entrenada desde cero (media de 3 semillas, banda = mínimo-máximo) y con pesos de ImageNet (una semilla), con la misma receta: validación continua, train discontinua. El preentreno parte de más arriba, llega antes y a más."
+  caption_slides_es: "Accuracy por época: desde cero frente a preentrenada (continua = val)."
+
+- id: per_class_recall
+  type: per_class_recall
+  select: {baseline: EXP-045_vgg16_bn, final_ensemble: EXP-064_ens_bag}
+  options: {baseline_label: "best from scratch: VGG16-BN, 3 seeds", final_label: "final: 3 x DINOv3-L ensemble", legend_top: true}
+  layout: full
+  caption_es: "Recall de validación por clase del mejor modelo desde cero (VGG16 con BN, media de 3 semillas) y del modelo final de transfer learning (ensemble de 3 DINOv3-L, EXP-064). Las 13 clases."
+  caption_slides_es: "Recall por clase: mejor modelo desde cero frente al final de TL."
+
+- id: confusion            # always its own slide right before the conclusions (DEC-012)
+  type: confusion
+  select: {ensemble: EXP-064_ens_bag}
+  options: {title: "Final model (3 x DINOv3-L): confusion matrix (validation, row-normalised)"}
+  layout: full
+  caption_es: "Matriz de confusión de validación del modelo final (ensemble de 3 DINOv3-L con stochastic depth, EXP-064), normalizada por filas. Los errores que quedan se concentran entre vehículos: Truck, Small car, Bus y Dump truck."
+  caption_slides_es: "Matriz de confusión del modelo final (validación, por filas)."

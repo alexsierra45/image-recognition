@@ -1,0 +1,38 @@
+% Modelo de la entrega 4 y matriz de confusión (DEC-012), ~2 min. Fuentes: LOGBOOK.md EXP-061..EXP-065.
+\begin{frame}{Modelo de la entrega 4: DINOv3-L regularizado}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.36\textwidth}
+      \begin{itemize}
+        \item \textbf{Stochastic depth} 0,2: \res{final-val-acc}, +\res{gain-dp-min}~pp de recall mínimo
+        \item \textbf{Envío}: 3 DINOv3-L (bagging), validación \res{final-ens-val-acc}, reentrenados con todos los datos
+        \item \textbf{Test}: \textbf{\res{test-d4-acc}~\%} (entrega 3: \res{test-d3-acc}~\%)
+        \item Mejoran todas las clases; Truck sigue en \res{final-ens-truck}
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \begin{figure}
+        \centering
+        \safegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{figures/per_class_recall.png}{Recall por clase}
+        \caption{\footnotesize \figcaptionshort{per_class_recall}}
+      \end{figure}
+    \end{column}
+  \end{columns}
+  \speakernote{1.2}{DINOv3-L memorizaba el train en pocas épocas. Stochastic depth, que salta bloques al azar al
+  entrenar, frena esa memorización: la accuracy apenas cambia, pero el recall mínimo sube \res{gain-dp-min} puntos. Bajar la learning
+  rate, en cambio, no ayudó. Para el envío promediamos tres modelos con esa receta, cada uno con su muestra bootstrap;
+  en validación empata con el modelo único, así que lo presentamos como equivalente, no como mejora. Reentrenados con
+  todos los datos, dan \res{test-d4-acc} en el test, \res{test-gain} puntos más que la entrega 3 y \res{test-below-val} puntos por debajo de la
+  validación: generaliza sin sorpresas. Mejoran todas las clases, sobre todo Helipad, Excavator y los vehículos grandes,
+  pero Truck sigue en \res{final-ens-truck}.}
+\end{frame}
+
+\begin{frame}{Matriz de confusión del modelo final}
+  \begin{figure}
+    \centering
+    \safegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/confusion.png}{Matriz de confusión}
+    \caption{\footnotesize \figcaptionshort{confusion}}
+  \end{figure}
+  \speakernote{0.8}{Lo que queda está entre vehículos. El \res{final-conf-truck-small-car} de los Truck se predice como Small car, el
+  \res{final-conf-truck-dump-truck} como Dump truck y el \res{final-conf-truck-bus} como Bus; y el \res{final-conf-bus-truck} de los Bus, como Truck.
+  Desde arriba y en un recorte reescalado, el tamaño real del objeto se pierde, y es justo lo que distingue estas clases.}
+\end{frame}

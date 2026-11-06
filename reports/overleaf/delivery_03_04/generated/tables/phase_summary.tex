@@ -1,0 +1,17 @@
+% >>> ARCHIVO GENERADO por scripts/build_results.py (solo el tabular). Se sobrescribe siempre. <<<
+\begin{tabular}{cp{0.50\linewidth}ccc}
+\toprule
+Fase & Cambio que se mantiene & Mean recall & Accuracy & Semillas \\
+\midrule
+0 & Punto de partida: ffNN de la entrega 2 (EXP-021) & 0,646 $\pm$ 0,015 & 0,643 $\pm$ 0,011 & 3 \\
+1 & CNN de 3 bloques con la misma entrada de 16 px (EXP-029) & 0,751 $\pm$ 0,007 & 0,748 $\pm$ 0,006 & 3 \\
+2 & Entrada de 32 px y 4 bloques (EXP-030, EXP-031) & 0,784 $\pm$ 0,010 & 0,772 $\pm$ 0,006 & 3 \\
+3 & Criterio de accuracy y desplazamientos de $\pm$2 px (EXP-040, EXP-042) & 0,796 $\pm$ 0,013 & 0,789 $\pm$ 0,003 & 3 \\
+4 & CNN propia a 112 px y 5 bloques (EXP-043) & 0,804 $\pm$ 0,006 & 0,799 $\pm$ 0,002 & 3 \\
+5 & Mejor arquitectura conocida desde cero: VGG16 con BN (EXP-045) & 0,809 $\pm$ 0,007 & 0,805 $\pm$ 0,003 & 3 \\
+6 & ResNet50 preentrenada en ImageNet, fine-tuning (EXP-055) & 0,836 & 0,822 & 1 \\
+7 & Mejor CNN preentrenada: EfficientNetV2-S (EXP-059) & 0,859 & 0,832 & 1 \\
+8 & ViT autosupervisado DINOv3-L, preentreno web (EXP-060) & 0,869 & 0,853 & 1 \\
+9 & Modelo final: DINOv3-L con stochastic depth 0,2 (EXP-062) & 0,880 & 0,857 & 1 \\
+\bottomrule
+\end{tabular}

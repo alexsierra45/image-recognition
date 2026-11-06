@@ -1,0 +1,57 @@
+% Parte B: transfer learning (entrega 4), ~2,4 min. Fuentes: LOGBOOK.md EXP-052..EXP-060; DEC-022.
+
+% ---------- B1: espectro de transferencia ----------
+\begin{frame}{Espectro de transferencia: congelar no basta, ajustar sí}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.36\textwidth}
+      \begin{itemize}
+        \item \textbf{Hipótesis}: las features de ImageNet ya separan las clases
+        \item \textbf{Evidencia}: congeladas, siempre por debajo de entrenar desde cero; mejor sonda \res{probe-dinov3-web}
+        \item \textbf{Resultado}: con fine-tuning, todos los backbones superan a desde cero; DINOv3-L web, \res{phase8-val-acc}
+      \end{itemize}
+      \vspace{0.2cm}
+      \decisionblock{Fine-tuning completo, y el backbone con el mejor preentreno: DINOv3-L web.}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \begin{figure}
+        \centering
+        \safegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{figures/transfer_spectrum.png}{Espectro de transferencia}
+        \caption{\footnotesize \figcaptionshort{transfer_spectrum}}
+      \end{figure}
+    \end{column}
+  \end{columns}
+  \speakernote{1.4}{Recorremos el espectro de transferencia, de usar el modelo tal cual a ajustarlo entero. Sin
+  entrenar nada, CLIP zero-shot acierta lo mismo que predecir siempre la clase mayoritaria. Con las features congeladas
+  y una sonda lineal, verde, todos los backbones quedan por debajo de entrenar desde cero, azul: ImageNet no ve los
+  objetos desde arriba. En ResNet50, la cuarta etapa transfiere mejor que la última, que es demasiado específica de
+  ImageNet. Con fine-tuning completo, naranja, todos superan a desde cero. Lo que más pesa es el preentreno: DINOv3-L,
+  autosupervisado sobre 1\,700 millones de imágenes, gana \res{gain-dinov3} puntos a ResNet50. Y una sorpresa: la versión de DINOv3
+  preentrenada con imágenes de satélite transfiere peor que la de imágenes web (\res{loss-sat} puntos).}
+\end{frame}
+
+% ---------- B2: cómo hacer el fine-tuning ----------
+\begin{frame}{Fine-tuning: el preentreno converge antes, con learning rate baja}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.4\textwidth}
+      \begin{itemize}
+        \item \textbf{Hipótesis}: partir de ImageNet acelera y mejora con la misma receta
+        \item \textbf{Evidencia}: ResNet50 preentrenada, \res{resnet50-ft-val-acc} en la época \res{resnet50-ft-best-epoch}; desde cero, \res{resnet50-scratch-val-acc}
+        \item \textbf{Resultado}: VGG16 necesita lr 1e-4 (+\res{gain-vgg-lr}~pp); LP-FT y BN congelada, peor
+      \end{itemize}
+      \vspace{0.2cm}
+      \decisionblock{Ajustar todas las capas, BatchNorm incluida, con learning rate baja: 1e-4 en VGG16 (desde cero, 1e-3), 3e-5 en los ViT.}
+    \end{column}
+    \begin{column}{0.56\textwidth}
+      \begin{figure}
+        \centering
+        \safegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{figures/convergence.png}{Convergencia de ResNet50}
+        \caption{\footnotesize \figcaptionshort{convergence}}
+      \end{figure}
+    \end{column}
+  \end{columns}
+  \speakernote{1}{Con la misma arquitectura y la misma receta, ResNet50 con pesos de ImageNet parte muy por encima
+  en la primera época, y llega a su mejor resultado en la época \res{resnet50-ft-best-epoch} en lugar de hacia la \res{resnet50-scratch-best-epoch}. Tres
+  detalles de cómo ajustar: VGG16 con la learning rate de entrenar desde cero, 1e-3, destruye los pesos preentrenados y
+  hay que bajarla a 1e-4 (ResNet50 e InceptionV3 ya usaban 3e-4 y la conservan); entrenar primero solo la cabeza y luego todo (LP-FT) no ayuda; y congelar las estadísticas de
+  BatchNorm de ImageNet también empeora, porque las imágenes aéreas tienen otra distribución.}
+\end{frame}

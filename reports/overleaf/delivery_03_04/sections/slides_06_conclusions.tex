@@ -1,0 +1,18 @@
+% Conclusiones (~0,8 min).
+\begin{frame}{Conclusiones}
+  \begin{itemize}
+    \item \textbf{Desde cero}, lo decisivo fue el sesgo de la convolución (+\res{gain-conv}~pp sobre la ffNN); después, todas las arquitecturas empatan hacia \res{phase5-val-acc}: el límite son los datos
+    \item \textbf{Transfer learning}: congelar no basta; el fine-tuning completo, con learning rate baja, supera a desde cero en todos los backbones
+    \item \textbf{El preentreno importa más que la arquitectura}: DINOv3-L web (+\res{gain-dinov3}~pp sobre ResNet50); el de satélite, peor
+    \item \textbf{Test}: de \res{test-d3-acc}~\% a \res{test-d4-acc}~\% (+\res{test-gain}~pp)
+  \end{itemize}
+  \vspace{0.2cm}
+  \begin{alertblock}{Límite y siguiente paso}
+    Los errores restantes están entre vehículos (Truck, Small car, Bus, Dump truck), que se distinguen sobre todo por un
+    tamaño que el recorte no conserva. La entrega 5 refinará el modelo con validación cruzada.
+  \end{alertblock}
+  \speakernote{0.8}{Para cerrar: desde cero, el gran salto lo dio la convolución y a partir de ahí la arquitectura dejó
+  de importar. En transfer learning, el resultado depende de ajustar el modelo entero y, sobre todo, de la calidad del
+  preentreno, más que de la arquitectura. Pasamos de \res{test-d3-acc} a \res{test-d4-acc} en el test. El error que queda está en los
+  vehículos, y es un límite de la información del recorte más que del modelo.}
+\end{frame}
