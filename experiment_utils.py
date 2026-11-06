@@ -98,6 +98,8 @@ DEFAULT_CFG = {
     # block), ema (EMA decay of the weights, validation with the EMA weights) and grad_accum; schedule 'warmup_cosine_step'
     # = per-step linear warmup of warmup_epochs, then cosine to 0 at the end of `epochs`
     'mix_prob': 1.0, 'cutmix_alpha': 1.0,
+    'cutmix_share': 0.5,      # EXP-080: with 'mixup_cutmix', fraction of the mixed batches that use CutMix (0.5 = EXP-067;
+                              # 0 = all MixUp, same random draws per batch)
     'input_res': None,        # EXP-068: the network sees the image bicubic-resized to this size inside the model (the data,
                               # augmentation and cache stay at `res`); None = `res`
 }
@@ -228,10 +230,10 @@ class CachedSequence(keras.utils.PyDataset):
     """Batches from the uint8 cache, converted to float32 per batch. Returns (x, one_hot, sample_weight)."""
 
     def __init__(self, x, y, idx, batch_size, shuffle, seed, augment=(), sample_w=None, oversample=None, mix=None,
-                 mix_alpha=0.2, n_classes=NUM_CLASSES, mix_prob=1.0, cutmix_alpha=1.0):
+                 mix_alpha=0.2, n_classes=NUM_CLASSES, mix_prob=1.0, cutmix_alpha=1.0, cutmix_share=0.5):
         super().__init__()
         self.mix, self.mix_alpha, self.nc = mix, mix_alpha, n_classes
-        self.mix_prob, self.cutmix_alpha = mix_prob, cutmix_alpha
+        self.mix_prob, self.cutmix_alpha, self.cutmix_share = mix_prob, cutmix_alpha, cutmix_share
         self.x, self.y, self.idx, self.bs = x, y, np.asarray(idx), batch_size
         self.shuffle, self.augment, self.sample_w = shuffle, list(augment), sample_w
         self.rng = np.random.default_rng(seed)
@@ -259,9 +261,9 @@ class CachedSequence(keras.utils.PyDataset):
             xb = augment_batch(xb, self.rng, self.augment)
         yb = keras.utils.to_categorical(self.y[b], self.nc).astype(np.float32)
         wb = self.sample_w[self.y[b]].astype(np.float32) if self.sample_w is not None else np.ones(len(b), np.float32)
-        if self.mix == 'mixup_cutmix':   # EXP-067: per batch, with prob mix_prob, MixUp or CutMix (50/50)
+        if self.mix == 'mixup_cutmix':   # EXP-067: per batch, with prob mix_prob, MixUp or CutMix (cutmix_share CutMix)
             if self.rng.random() < self.mix_prob:
-                kind = 'mixup' if self.rng.random() < 0.5 else 'cutmix'
+                kind = 'mixup' if self.rng.random() < 1 - self.cutmix_share else 'cutmix'
                 xb, yb, wb = mix_batch(xb, yb, wb, self.rng, kind, self.mix_alpha if kind == 'mixup' else self.cutmix_alpha)
         elif self.mix:
             xb, yb, wb = mix_batch(xb, yb, wb, self.rng, self.mix, self.mix_alpha)
@@ -680,7 +682,7 @@ def run_experiment(run_id, exp_id, phase, change, cfg, notes='', verbose=0):
     sw = class_weights(y[tr], cfg['class_weight'], nc) if cfg['class_weight'] else None
     train_seq = CachedSequence(x, y, tr, cfg['batch_size'], True, cfg['seed'], cfg['augment'], sw, cfg['oversample'],
                                cfg['mix'], cfg['mix_alpha'], n_classes=nc, mix_prob=cfg['mix_prob'],
-                               cutmix_alpha=cfg['cutmix_alpha'])
+                               cutmix_alpha=cfg['cutmix_alpha'], cutmix_share=cfg['cutmix_share'])
 
     mon = cfg['monitor']
     mode = 'min' if mon == 'val_loss' else 'max'

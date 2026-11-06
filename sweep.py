@@ -1175,6 +1175,18 @@ for _k in FOLD_IDS:
     globals()['cv70_f%d' % _k] = lambda k=_k: cv70([k])
 
 
+def cv80(folds=FOLD_IDS):
+    # EXP-080: the EXP-067 recipe with every mixed batch MixUp (cutmix_share 0): one factor, the kind of mixing. CutMix pastes
+    # a box that can cover the small centred object while keeping its label share (label noise on the vehicles); the
+    # fraction of mixed batches (mix_prob 0.5) and everything else stay as in EXP-067. Same folds and seeds: paired.
+    cv_runs('EXP-080_dinov3_nocutmix', 'EXP-080', 'EXP-067 recipe with MixUp instead of CutMix (cutmix_share 0)',
+            merge_cfg(D5_VIT, cutmix_share=0.0), folds)
+
+
+for _k in FOLD_IDS:
+    globals()['cv80_f%d' % _k] = lambda k=_k: cv80([k])
+
+
 def cv_test_probs(prefix, folds=FOLD_IDS):
     """Mean test probabilities of the 5 fold models of a CV experiment (plan, phase 7: no retraining on all the data; each
     model saw 80 % of the images and is validated). Rebuilt from experiments/configs/<prefix>.json + its .weights.h5."""

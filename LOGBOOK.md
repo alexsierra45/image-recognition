@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 85,20 % con la entrega 4 (EXP-065, 3 DINOv3-L reentrenados con train + validación); 81,65 % con la entrega 3 (EXP-051, ensemble de EXP-048 reentrenado con train + validación)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Hechos: EXP-066 (línea base, OOF 0,854), **EXP-067 aceptado (OOF 0,858, +0,37 pp [+0,01; +0,71])**, EXP-070 (DINOv2-B, 0,832), EXP-071 (w = 1: sin ensemble) y EXP-072 (τ = 0: el ajuste baja la accuracy). EXP-068 a 448 px descartado tras el fold 1 (+0,13 pp, no concluyente, coste ×4,2). **EXP-073: zip verificado en `submissions/EXP-073/` (93,7 % de concordancia con EXP-065), a falta de que el usuario lo revise y lo envíe.** Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065); faltan su notebook y el informe conjunto 3+4 |
+| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Hechos: EXP-066 (línea base, OOF 0,854), **EXP-067 aceptado (OOF 0,858, +0,37 pp [+0,01; +0,71])**, EXP-070 (DINOv2-B, 0,832), EXP-071 (w = 1: sin ensemble) y EXP-072 (τ = 0: el ajuste baja la accuracy). EXP-068 a 448 px descartado tras el fold 1 (+0,13 pp, no concluyente, coste ×4,2). **EXP-073: zip verificado en `submissions/EXP-073/` (93,7 % de concordancia con EXP-065), a falta de que el usuario lo revise y lo envíe.** Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065; nota 85,20 %); falta su notebook. **2026-11-06, plan del usuario en 3 pasos:** (1) EXP-079, media de los 8 modelos ya entrenados: zip en `submissions/EXP-079/`, nuevo candidato de envío (sustituto OOF +0,27 pp); (2) EXP-080, ablación de CutMix en 5 folds; (3) IDEA-036, reentreno con el 100 % de los datos con la receta ganadora |
 
 ## Índice de experimentos
 
@@ -107,6 +107,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-073 | 2026-10-29 | D5 | Envío: media de los 5 modelos de los folds de EXP-067, sin reentrenar | EXP-067 | — (sin validación propia: OOF de EXP-067, 0,858) | — | `submissions/EXP-073/` | ejecutado (zip verificado; nota pendiente) |
 | EXP-072 | 2026-10-29 | D5 | Ajuste de logits log p − τ·log prior sobre EXP-071 (w = 1), τ ∈ [0; 1] | EXP-071 | τ = 0 (= EXP-067) | todo τ > 0 baja la accuracy; mejor mean recall +0,45 pp con τ 0,55 a costa de −0,26 pp de accuracy | `experiments/cv/EXP-072_search.json` | ejecutado (no se aplica) |
 | EXP-078 | 2026-10-30 | D5 | Diagnóstico: revisión manual de los 99 errores OOF más seguros de EXP-067 entre vehículos (IDEA-035) | — | — (sin entrenamiento) | 41 % ilegibles, 47 % ambiguos, 10 % parecen la clase predicha, 1 % error claro | `experiments/analysis/EXP-078/` | ejecutado (sin acción posible sobre el modelo) |
+| EXP-079 | 2026-11-06 | D5 | Envío: media de los 8 modelos ya entrenados (3 de EXP-065 + 5 de EXP-073), peso 3/8 fijado por número de modelos (IDEA-037) | EXP-073 | sustituto OOF (EXP-066 + EXP-067, w 3/8): 0,860 / 0,878 / 0,593 | sustituto: +0,27 pp [+0,03; +0,53] frente a EXP-067, 4/5 folds mejoran y 1 empata | `submissions/EXP-079/` | ejecutado (zip verificado; nota pendiente) |
+| EXP-080 | 2026-11-06 | D5 | Receta de EXP-067 con MixUp en lugar de CutMix (`cutmix_share` 0), un factor (IDEA-038) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-080_dinov3_nocutmix_f*` | preparado |
 
 ---
 
@@ -1459,6 +1461,32 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Decisión: no se lanzan los folds 2-5.** La diferencia del fold 1 (+0,13 pp) está muy por debajo de la sd entre folds (~0,35 pp) y su IC es 5 veces más ancho que ella. Con la misma diferencia en los 5 folds, la regla de DEC-023 la daría como no concluyente o aceptada por muy poco, y costaría ~50 h de GPU más (4,2 veces el coste por fold de 224 px). El argumento en contra que se anotó en la hipótesis se cumple: reescalar recortes de 224 px no añade información. **No concluyente con un fold; se descarta por coste/beneficio, no porque esté refutado.**
 
 
+### EXP-079: Media de los 8 modelos ya entrenados: entrega 4 + folds de EXP-067 (IDEA-037)
+- **Fecha:** 2026-11-06 · **Etapa:** entrega 5 (paso 1 de 3: promedio → ablación de CutMix → reentreno con el 100 %) · **Base:** EXP-073 · **Estado:** ejecutado (zip verificado; nota pendiente)
+- **Hipótesis:** las dos recetas de DINOv3-L (la de la entrega 4, Adam + stochastic depth, y la de EXP-067) se equivocan en imágenes en parte distintas: en OOF, EXP-066 acierta el 20,4 % de los 2 670 errores de EXP-067. Promediar modelos con errores poco correlacionados reduce la varianza [R55, R54].
+- **Cambio:** sin reentrenar y sin GPU. p = 3/8·p(EXP-065) + 5/8·p(EXP-073), es decir, la media simple de los 8 modelos (3 de la entrega 4, entrenados con el 100 % de los datos; 5 de fold de EXP-067, con el 80 %). **El peso se fija por el número de modelos antes de mirar el test** (DEC-020), no se busca. `tools/combine_submissions.py EXP-079 EXP-065:test_tta:3 EXP-073:test:5` (CHG-050), en el nodo de acceso (1 s de CPU).
+- **Evidencia previa (sustituto en OOF, porque EXP-065 no tiene validación):** misma mezcla con EXP-066 en lugar de EXP-065 (la misma receta, en los 5 folds), w = 3/8, frente a EXP-067:
+
+  | | EXP-067 | EXP-066·3/8 + EXP-067·5/8 | Δ | IC 95 % (bootstrap pareado) |
+  |---|---|---|---|---|
+  | Accuracy | 0,8576 | **0,8602** | **+0,27 pp** | [+0,03; +0,53] |
+  | Mean recall | 0,8754 | 0,8781 | +0,27 pp | — |
+  | Min recall (Truck) | 0,5846 | 0,5932 | +0,9 pp | — |
+
+  - Por fold: +0,21 · +0,32 · +0,51 · +0,29 · +0,00 pp (4 mejoran, 1 empata).
+  - Antes, en exploración, se miraron w 0,3 / 0,5 / 0,7 (0,8598 / 0,8593 / 0,8557). El 3/8 no se eligió entre ellos: es el número de modelos. Aun así, el sustituto es optimista en lo que tenga de selección y no es idéntico al envío: los modelos de EXP-065 vieron el 100 % de los datos, los de EXP-066 el 80 %.
+- **Resultados (verificación del zip, no del modelo):** `submissions/EXP-079/prediction.zip` con solo `prediction.json`, 2 365 anotaciones, las 13 clases presentes. Concordancia: 96,2 % con EXP-065, 97,4 % con EXP-073, 87,5 % con EXP-051. Probabilidades en `experiments/ensembles/EXP-079_test_probs.npz`. Según DEC-020, no se analiza la distribución de clases predicha.
+- **Conclusión:** pasa la regla de DEC-023 en el sustituto (IC que excluye el 0), con una ganancia pequeña (~0,3 pp). Es el candidato de envío hasta que lo sustituyan los pasos 2 y 3. **Pendiente:** la nota del challenge (el usuario decide si lo envía).
+
+### EXP-080: La receta de EXP-067 con MixUp en lugar de CutMix (IDEA-038)
+- **Fecha:** 2026-11-06 · **Etapa:** entrega 5 (paso 2 de 3) · **Base:** EXP-067 (mismos 5 folds y semillas: comparación pareada) · **Estado:** preparado (`sweep.py cv80_f1..f5`)
+- **Hipótesis:** CutMix pega una caja de otra imagen y reparte la etiqueta según el área [R50]. Los recortes de xView están centrados en el objeto, y un vehículo pequeño ocupa unos pocos píxeles del centro: si la caja lo cubre, la etiqueta conserva su parte de «Truck» sin que el Truck se vea. Es ruido de etiqueta en las clases del error dominante. MixUp funde las dos imágenes enteras y el objeto sigue visible [R49]. Indicio, no prueba: el paquete de EXP-067 subió la accuracy (+0,37 pp) pero bajó el recall de Truck en los 5 folds (−1,0 pp, no significativo), y cambiaba 7 factores a la vez. Que CutMix asuma que la etiqueta es proporcional al área es una limitación discutida en trabajos posteriores (p. ej. SaliencyMix, Uddin et al. 2021; cita sin verificar, no se usa como fundamento); el razonamiento sobre los recortes centrados es propio.
+- **Cambio (un factor):** el tipo de mezcla. `cutmix_share` 0 (CHG-050): los batches que en EXP-067 usaban CutMix usan MixUp (α 0,8). Se mantienen la fracción de batches mezclados (`mix_prob` 0,5) y todo lo demás de EXP-067. Efecto secundario inevitable: la secuencia aleatoria de los batches diverge tras el primer batch que habría sido CutMix (CutMix consume más números aleatorios), como cualquier cambio de augmentation.
+- **Configuración:** `experiments/configs/EXP-080_dinov3_nocutmix.json` (se escribe al lanzar).
+- **Coste:** 5 trabajos de ~3 h (EXP-067: 2 h 47 – 3 h 06 por fold), en paralelo.
+- **Éxito (DEC-023):** IC 95 % pareado de la accuracy OOF frente a EXP-067 que excluya el 0. Se mira también el recall de Truck, que motiva la hipótesis. Si empata, la receta ganadora sigue siendo EXP-067, y el modelo puede servir como miembro de ensemble (como EXP-079).
+- **Resultados:** pendiente.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -2019,6 +2047,14 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
   - Todos los modelos de menos de 1,5 GB (CNN propias, VGG, ResNet, Inception, ViT-B, DINOv2-B de EXP-060).
 - **Consecuencia:** los runs borrados ya no se pueden reevaluar sin reentrenarlos (sus configs siguen en `history/` y `configs/`). Ningún código vigente los carga: `ensemble_eval.py` y los `_submit` de `sweep.py` solo los usaban para EXP-048, EXP-050, EXP-051 y EXP-063-065.
 
+### CHG-050: Opción `cutmix_share`, combinación de envíos guardados y `cv80` (2026-11-06)
+- **Qué:**
+  - `experiment_utils.py`: clave `cutmix_share` (por defecto 0,5) para `mix='mixup_cutmix'`: fracción de los batches mezclados que usan CutMix. **Con 0,5 el comportamiento es idéntico al de EXP-067**: se comprobó con datos sintéticos que los batches y las etiquetas generados son iguales byte a byte a los del código anterior. Con 0, todos los batches mezclados usan MixUp.
+  - `tools/combine_submissions.py`: media ponderada (por número de modelos) de las probabilidades de test ya guardadas en `experiments/ensembles/`, y zip en el formato de EXP-065. Solo CPU; no lee ni analiza nada del test salvo para escribir el zip (DEC-020).
+  - `sweep.py`: `cv80` / `cv80_f1..f5` (EXP-080).
+- **Por qué:** pasos 1 y 2 del plan del usuario (2026-11-06): EXP-079 y EXP-080.
+- **Efecto en runs anteriores:** ninguno (valor por defecto = comportamiento anterior).
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
@@ -2324,6 +2360,13 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 - **Qué:** como EXP-065: N semillas de EXP-067 entrenadas con las 18 746 imágenes, 30 épocas fijas (la receta no usa early stopping), sustituyendo a los 5 modelos de fold, que vieron el 80 %.
 - **Por qué:** EXP-066 (89 % de los datos de EXP-062) bajó 0,3 pp, así que pasar del 80 % al 100 % debería aportar unos +0,3-0,5 pp por modelo (estimación por la curva de aprendizaje). Parte de esa ganancia ya la da el promedio de 5 modelos.
 - **Limitación:** no tiene validación posible; solo se puede verificar el zip, no se decide con el test (DEC-020). **Coste:** ~3,6 h de GPU por semilla.
+- **2026-11-06:** el usuario la aprueba como paso 3 de 3, después de EXP-080: se entrena con la receta ganadora (EXP-067 o EXP-080), 3 semillas.
+
+### IDEA-037: Ensemble de las dos recetas de DINOv3-L ya entrenadas · probada → EXP-079 (sustituto OOF: +0,27 pp [+0,03; +0,53])
+- **Qué / por qué:** ver EXP-079. Sin coste de GPU; las dos recetas se equivocan en imágenes en parte distintas.
+
+### IDEA-038: Sustituir CutMix por MixUp en la receta de EXP-067 · en prueba → EXP-080
+- **Qué / por qué:** ver EXP-080. Ataca el error de los vehículos: CutMix puede tapar el objeto pequeño centrado sin quitarle su parte de la etiqueta.
 
 ### DEC-001: La raíz del proyecto es `image_recognition/` (2026-10-02)
 Aquí están el repositorio git, `CLAUDE.md`, la bitácora y la documentación. No se usa material de la carpeta padre: la documentación necesaria se añade a `references/`.
