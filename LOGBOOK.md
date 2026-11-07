@@ -109,7 +109,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-078 | 2026-10-30 | D5 | Diagnóstico: revisión manual de los 99 errores OOF más seguros de EXP-067 entre vehículos (IDEA-035) | — | — (sin entrenamiento) | 41 % ilegibles, 47 % ambiguos, 10 % parecen la clase predicha, 1 % error claro | `experiments/analysis/EXP-078/` | ejecutado (sin acción posible sobre el modelo) |
 | EXP-079 | 2026-11-06 | D5 | Envío: media de los 8 modelos ya entrenados (3 de EXP-065 + 5 de EXP-073), peso 3/8 fijado por número de modelos (IDEA-037) | EXP-073 | sustituto OOF (EXP-066 + EXP-067, w 3/8): 0,860 / 0,878 / 0,593 | sustituto: +0,27 pp [+0,03; +0,53] frente a EXP-067, 4/5 folds mejoran y 1 empata | `submissions/EXP-079/` | ejecutado (zip verificado; nota pendiente) |
 | EXP-080 | 2026-11-06 | D5 | Receta de EXP-067 con MixUp en lugar de CutMix (`cutmix_share` 0), un factor (IDEA-038) | EXP-067 | OOF 0,857 [0,852; 0,862] / 0,872 / 0,580 | −0,08 pp [−0,32; +0,17], no concluyente; mean recall −0,31 pp [−0,61; −0,04] | `experiments/oof/EXP-080_dinov3_nocutmix_f*`, `experiments/cv/EXP-080_dinov3_nocutmix*` | ejecutado (refutada: se mantiene EXP-067) |
-| EXP-081 | 2026-11-07 | D5 | Receta de EXP-067 con las 18 746 imágenes etiquetadas, 3 semillas (IDEA-036) | EXP-067 | — (sin validación: todas las imágenes se usan para entrenar) | — | `experiments/ensembles/EXP-081_test_probs.npz` | preparado |
+| EXP-081 | 2026-11-07 | D5 | Receta de EXP-067 con las 18 746 imágenes etiquetadas, 3 semillas (IDEA-036) | EXP-067 | — (sin validación: todas las imágenes se usan para entrenar) | — | `experiments/ensembles/EXP-081_test_probs.npz` | enviado (trabajos 1369943..1369945 + predicción 1369946) |
 
 ---
 
@@ -1504,7 +1504,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - Sus 5 pesos (~6 GB cada uno, 30 GB) ya no se necesitan: se pueden borrar si el usuario lo aprueba.
 
 ### EXP-081: La receta de EXP-067 con todas las imágenes etiquetadas (IDEA-036)
-- **Fecha:** 2026-11-07 · **Etapa:** entrega 5 (paso 3 de 3) · **Base:** EXP-067 (ganó a EXP-080) · **Estado:** preparado (`sweep.py full81_s1..s3` y `sub81`)
+- **Fecha:** 2026-11-07 · **Etapa:** entrega 5 (paso 3 de 3) · **Base:** EXP-067 (ganó a EXP-080) · **Estado:** enviado (`sweep.py full81_s1..s3`: trabajos 1369943..1369945, L40S, 8 CPU, 16 GB, 4 h 15; `sub81`: trabajo 1369946 con `afterok`; commit `2d8c743`)
 - **Hipótesis:** cada modelo de fold de EXP-067 vio el 80 % de las imágenes (14 997). Con las 18 746 (+25 %) cada modelo debería mejorar: EXP-066, con un 11 % menos de datos que EXP-062, bajó 0,3 pp. Estimación por la curva de aprendizaje, no medida: +0,3-0,5 pp por modelo.
 - **Cambio:** solo los datos de entrenamiento (`train_on_all`: las 18 746 imágenes). 3 semillas (1, 2, 3), cada una un modelo completo: deep ensemble [R55], no bagging (EXP-047: el bagging restaba frente a un ensemble de semillas). Receta de EXP-067 sin tocar; como no tiene early stopping, son las mismas 30 épocas con warmup + coseno hasta 0, y se guarda la última (pesos EMA). En EXP-067 la mejor época fue la 23-30 y la val acc de las 6 últimas variaba menos de 0,2 pp, así que tomar la última no pierde nada apreciable.
 - **Aviso:** no queda validación (las métricas `val` de `experiments.csv` son sobre imágenes vistas). Solo se puede verificar el zip; la nota del test es la única medida, un solo envío (DEC-020).
