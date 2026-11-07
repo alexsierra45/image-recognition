@@ -30,6 +30,11 @@
 - Included: EXP-045_vgg16_bn, EXP-045_vgg16_bn_seed2, EXP-045_vgg16_bn_seed3, ensembles/EXP-064_ens_bag.json
 - Omitted: none
 
+## topk_recall (topk_recall)
+- Criterion: all 13 classes, out-of-fold predictions
+- Included: analysis/EXP-082/topk_EXP-066_dinov3_dp.json
+- Omitted: none
+
 ## confusion (confusion)
 - Criterion: validation predictions of the ensemble
 - Included: ensembles/EXP-064_ens_bag.json

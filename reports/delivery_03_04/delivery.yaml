@@ -110,6 +110,25 @@ json_values:
   - {key: final-ens-dump, file: ensembles/EXP-064_ens_bag.json, path: val.recall.6}
   - {key: final-ens-helipad, file: ensembles/EXP-064_ens_bag.json, path: val.recall.9}
   - {key: final-ens-excavator, file: ensembles/EXP-064_ens_bag.json, path: val.recall.7}
+  # EXP-082: top-k of the delivery-4 recipe in 5-fold CV (EXP-066 = EXP-062 recipe, 18 746 out-of-fold images)
+  - {key: topk-n, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: n, decimals: 0}
+  - {key: topk-top1, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: overall.top1}
+  - {key: topk-top2, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: overall.top2}
+  - {key: topk-top3, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: overall.top3}
+  - {key: topk-second-share, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: errors.true_second_share, scale: 100, decimals: 0}
+  - {key: topk-gain-pp, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: errors.top2_gain_pp, decimals: 1}
+  - {key: topk-p1-errors, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: errors.median_p1_errors, decimals: 2}
+  - {key: topk-margin-second, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: errors.median_margin_true_second, decimals: 2}
+  - {key: topk-truck-top1, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: per_class.Truck.top1, decimals: 2}
+  - {key: topk-truck-top2, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: per_class.Truck.top2, decimals: 2}
+  - {key: topk-bus-top2, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: per_class.Bus.top2, decimals: 2}
+  - {key: topk-dump-top2, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: per_class.Dump truck.top2, decimals: 2}
+  - {key: topk-truck-second-share, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: per_class.Truck.true_second_share, scale: 100, decimals: 0}
+  - {key: topk-pair1-n, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: pairs.0.n, decimals: 0}
+  - {key: topk-pair2-n, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: pairs.1.n, decimals: 0}
+  - {key: topk-pair3-n, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: pairs.2.n, decimals: 0}
+  - {key: topk-pair4-n, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: pairs.3.n, decimals: 0}
+  - {key: topk-errors-n, file: analysis/EXP-082/topk_EXP-066_dinov3_dp.json, path: errors.n, decimals: 0}
 
 # Numbers that are not in experiments/: challenge scores of the submitted zips (LOGBOOK EXP-051, EXP-065).
 constants:

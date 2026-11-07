@@ -110,6 +110,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-079 | 2026-11-06 | D5 | Envío: media de los 8 modelos ya entrenados (3 de EXP-065 + 5 de EXP-073), peso 3/8 fijado por número de modelos (IDEA-037) | EXP-073 | sustituto OOF (EXP-066 + EXP-067, w 3/8): 0,860 / 0,878 / 0,593 | sustituto: +0,27 pp [+0,03; +0,53] frente a EXP-067, 4/5 folds mejoran y 1 empata | `submissions/EXP-079/` | ejecutado (zip verificado; nota pendiente) |
 | EXP-080 | 2026-11-06 | D5 | Receta de EXP-067 con MixUp en lugar de CutMix (`cutmix_share` 0), un factor (IDEA-038) | EXP-067 | OOF 0,857 [0,852; 0,862] / 0,872 / 0,580 | −0,08 pp [−0,32; +0,17], no concluyente; mean recall −0,31 pp [−0,61; −0,04] | `experiments/oof/EXP-080_dinov3_nocutmix_f*`, `experiments/cv/EXP-080_dinov3_nocutmix*` | ejecutado (refutada: se mantiene EXP-067) |
 | EXP-081 | 2026-11-07 | D5 | Receta de EXP-067 con las 18 746 imágenes etiquetadas, 3 semillas (IDEA-036) | EXP-067 | — (sin validación: todas las imágenes se usan para entrenar) | — | `experiments/ensembles/EXP-081_test_probs.npz` | enviado (trabajos 1369943..1369945 + predicción 1369946) |
+| EXP-082 | 2026-11-07 | D4 (informe) | Top-k de la receta de la entrega 4 en 5 folds y cómo falla cuando la clase correcta es la 2.ª opción (análisis, sin GPU) | EXP-066 | top-1 0,854 · **top-2 0,949** [0,946; 0,952] · top-3 0,982 | 65 % de los errores tienen la clase correcta 2.ª (+9,5 pp); Truck 0,59 → 0,89 | `experiments/analysis/EXP-082/topk_EXP-066_dinov3_dp.json` | ejecutado |
 
 ---
 
@@ -1501,7 +1502,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Conclusión:**
   - **La hipótesis queda refutada:** el recall de Truck no sube (0,58 en los dos) y la accuracy empata. El mean recall baja un poco, con un IC que excluye el 0. CutMix no es lo que frena a los vehículos; es coherente con EXP-078 (los errores seguros son sobre todo recortes ilegibles o ambiguos).
   - **La receta de EXP-067 sigue siendo la ganadora**, y es la que se usa en el paso 3 (EXP-081). EXP-080 tampoco entra en el envío.
-  - Sus 5 pesos (~6 GB cada uno, 30 GB) ya no se necesitan: se pueden borrar si el usuario lo aprueba.
+  - Sus 5 pesos (~6 GB cada uno, 30 GB) se borraron el 2026-11-07 con la aprobación del usuario (como CHG-048). Las predicciones OOF, los historiales y la configuración se conservan.
 
 ### EXP-081: La receta de EXP-067 con todas las imágenes etiquetadas (IDEA-036)
 - **Fecha:** 2026-11-07 · **Etapa:** entrega 5 (paso 3 de 3) · **Base:** EXP-067 (ganó a EXP-080) · **Estado:** enviado (`sweep.py full81_s1..s3`: trabajos 1369943..1369945, L40S, 8 CPU, 16 GB, 4 h 15; `sub81`: trabajo 1369946 con `afterok`; commit `2d8c743`)
@@ -1511,6 +1512,24 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Envío previsto, fijado antes de ver el test:** `sub81` guarda las probabilidades de test de los 3 modelos y el zip se construye con `tools/combine_submissions.py` como EXP-079, con los 3 de EXP-081 + los 3 de EXP-065 (peso por número de modelos: 1/2 y 1/2). Justificación: EXP-079 mostró en OOF que combinar las dos recetas suma +0,27 pp [+0,03; +0,53]. También se guarda el zip de EXP-081 solo, por si el usuario prefiere un modelo de una sola receta.
 - **Coste:** 3 trabajos de ~3 h 45 (EXP-080 tardó 3 h 05 con 14 997 imágenes de train + 3 749 de validación; aquí 18 746 + 1 875) + la predicción (~5 min).
 - **Resultados:** pendiente.
+
+### EXP-082: Top-2 de la receta de la entrega 4 y cómo falla el modelo (para el informe de las entregas 3 y 4)
+- **Fecha:** 2026-11-07 · **Etapa:** entrega 4 (informe; diagnóstico) · **Base:** EXP-066 (la receta de EXP-062, la de la entrega 4, en 5 folds) · **Estado:** ejecutado
+- **Por qué EXP-066 y no EXP-064:** el ensemble enviado (EXP-064/065) no guardó probabilidades de validación, y sus pesos de validación se borraron (CHG-048). EXP-066 es la misma receta (DINOv3-L, stochastic depth 0,2) y da probabilidades fuera de fold para las 18 746 imágenes, con un IC 4 veces más estrecho que las 1 875 de validación. Así lo dice el informe.
+- **Cambio:** solo medida (`tools/topk_analysis.py EXP-066_dinov3_dp`, CHG-052; nodo de acceso, segundos de CPU). La top-k accuracy es la métrica estándar de ImageNet [R-pendiente: Russakovsky et al. 2015, verificar antes de citar]; aquí se usa como diagnóstico, no para decidir.
+- **Resultados** (`experiments/analysis/EXP-082/topk_EXP-066_dinov3_dp.json`; IC 95 % por bootstrap, 1 000 remuestreos):
+
+  | | Top-1 | Top-2 | Top-3 |
+  |---|---|---|---|
+  | Accuracy OOF | 0,854 [0,849; 0,859] | **0,949** [0,946; 0,952] | 0,982 |
+
+  - Top-2 por fold: 0,946–0,952.
+  - **De los 2 739 errores, 1 788 (65 %) tienen la clase correcta en segundo lugar** (+9,5 pp si contara la 2.ª opción).
+  - **Por clase (top-1 → top-2):** Truck 0,59 → 0,89 (el 74 % de sus errores tiene la correcta 2.ª), Bus 0,72 → 0,90, Dump truck 0,74 → 0,91, Fishing vessel 0,84 → 0,98, Shipping container 0,86 → 0,94; el resto ≥ 0,91 → ≥ 0,955.
+  - **Pares más frecuentes** entre esos errores: Truck → Dump truck 226, Dump truck → Truck 201, Truck → Bus 195, Truck → Small car 175, Bus → Truck 148, Bus → Small car 109.
+  - **Falla con seguridad:** en los errores, la mediana de p(clase elegida) es 0,80 (aciertos: 0,998) y la diferencia mediana con la 2.ª opción en los errores con la correcta 2.ª es 0,65.
+  - Con la receta de la entrega 5 (EXP-067, medido en esta sesión sin guardar): top-2 0,950, 65 % de los errores con la correcta 2.ª, margen mediano 0,42 (más bajo por el label smoothing).
+- **Conclusión:** el modelo no está perdido: casi siempre duda entre dos vehículos concretos. Pero se equivoca con probabilidades altas, así que reajustar umbrales no recupera esos puntos (coherente con EXP-041 y EXP-072: el ajuste de logits baja la accuracy). Falta información que separe cada par (el tamaño real se pierde al reescalar a 224 px, EXP-053). Va al informe y a las slides de las entregas 3 y 4 como figura `topk_recall` (CHG-052).
 
 ## Registro de cambios (CHG)
 
@@ -2084,6 +2103,15 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 - **Qué:** `sweep.py`: `full81` / `full81_s1..s3` (EXP-081: receta `D5_VIT` con `train_on_all`, pesos solo), `full_test_probs` (reconstruye cada modelo desde su `config` de `experiments.csv` y carga sus `.weights.h5`, como `cv_test_probs` hace con los folds) y `sub81` (guarda las probabilidades de test de EXP-081; el zip lo hace `tools/combine_submissions.py`, CHG-050).
 - **Por qué:** paso 3 del plan del usuario. Desde CHG-045 los ViT guardan solo los pesos, así que `_submit` (que carga `.keras`) no sirve para ellos.
 - **Efecto en runs anteriores:** ninguno.
+
+### CHG-052: Frame y párrafo de top-2 en el informe y las slides de las entregas 3 y 4 (2026-11-07)
+- **Qué:**
+  - `tools/topk_analysis.py`: top-1/2/3 con IC bootstrap, errores con la clase correcta 2.ª, márgenes y pares, desde las probabilidades OOF de un modelo de 5 folds (EXP-082).
+  - `scripts/build_figures.py`: tipo `topk_recall` (barras apiladas por clase: top-1 + ganancia de la 2.ª opción), leído de ese JSON.
+  - `reports/delivery_03_04/`: figura `topk_recall` en `figure_specs.yaml`, 18 macros `topk-*` en `delivery.yaml` (`json_values`), un frame nuevo en `slides_05_final.tex` entre el modelo final y la matriz de confusión (que sigue justo antes de las conclusiones, DEC-012) y un párrafo con la figura en `report_05_final.tex`. La nota del frame de la matriz se acorta (0,8 → 0,5 min) porque el frame nuevo ya cuenta los pares.
+- **Por qué:** petición del usuario: mencionar la top-2 y cómo se equivoca el modelo, sin rehacer el informe.
+- **Verificación:** `make bundle D=03_04`: 0 errores; slides 10 frames de contenido y 10,1 min de notas; informe ~10,0 páginas estimadas (aviso esperado, el usuario pidió 8-10). Mismo orden de figuras en informe y slides.
+- **Efecto en runs anteriores:** ninguno. Entregas 1 y 2: el tipo de figura nuevo no cambia los existentes.
 
 ## Incidencias (ISS)
 

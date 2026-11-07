@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-06T12:45:46",
+ "generated": "2026-11-07T17:11:24",
  "keys": {
   "phase0-mean-recall": {
    "value": "0,646",
@@ -11878,6 +11878,114 @@
    "value": "0,987",
    "source": "ensembles/EXP-064_ens_bag.json",
    "path": "val.recall.7",
+   "scale": 1
+  },
+  "topk-n": {
+   "value": "18746",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "n",
+   "scale": 1
+  },
+  "topk-top1": {
+   "value": "0,854",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "overall.top1",
+   "scale": 1
+  },
+  "topk-top2": {
+   "value": "0,949",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "overall.top2",
+   "scale": 1
+  },
+  "topk-top3": {
+   "value": "0,982",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "overall.top3",
+   "scale": 1
+  },
+  "topk-second-share": {
+   "value": "65",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "errors.true_second_share",
+   "scale": 100
+  },
+  "topk-gain-pp": {
+   "value": "9,5",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "errors.top2_gain_pp",
+   "scale": 1
+  },
+  "topk-p1-errors": {
+   "value": "0,80",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "errors.median_p1_errors",
+   "scale": 1
+  },
+  "topk-margin-second": {
+   "value": "0,65",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "errors.median_margin_true_second",
+   "scale": 1
+  },
+  "topk-truck-top1": {
+   "value": "0,59",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "per_class.Truck.top1",
+   "scale": 1
+  },
+  "topk-truck-top2": {
+   "value": "0,89",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "per_class.Truck.top2",
+   "scale": 1
+  },
+  "topk-bus-top2": {
+   "value": "0,90",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "per_class.Bus.top2",
+   "scale": 1
+  },
+  "topk-dump-top2": {
+   "value": "0,91",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "per_class.Dump truck.top2",
+   "scale": 1
+  },
+  "topk-truck-second-share": {
+   "value": "74",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "per_class.Truck.true_second_share",
+   "scale": 100
+  },
+  "topk-pair1-n": {
+   "value": "226",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "pairs.0.n",
+   "scale": 1
+  },
+  "topk-pair2-n": {
+   "value": "201",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "pairs.1.n",
+   "scale": 1
+  },
+  "topk-pair3-n": {
+   "value": "195",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "pairs.2.n",
+   "scale": 1
+  },
+  "topk-pair4-n": {
+   "value": "175",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "pairs.3.n",
+   "scale": 1
+  },
+  "topk-errors-n": {
+   "value": "2739",
+   "source": "analysis/EXP-082/topk_EXP-066_dinov3_dp.json",
+   "path": "errors.n",
    "scale": 1
   },
   "test-d3-acc": {

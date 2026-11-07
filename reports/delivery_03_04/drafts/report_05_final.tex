@@ -26,6 +26,29 @@ Truck sigue siendo la clase más difícil: de \res{phase5-recall-truck} a \res{f
   \label{fig:perclass}
 \end{figure}
 
+\textbf{Cómo falla: la segunda opción} (Figura~\ref{fig:topk}). El ensemble enviado no guardó sus probabilidades de
+validación, así que este análisis usa la misma receta (DINOv3-L con \emph{stochastic depth} 0,2) evaluada en
+validación cruzada de 5 folds: cada una de las \res{n-images} imágenes se predice con el modelo del fold que no la vio
+(\emph{out-of-fold}, top-1 \res{topk-top1}). Si se acepta también la segunda opción del modelo, la \emph{accuracy}
+sube a \res{topk-top2} (top-3: \res{topk-top3}): de los \res{topk-errors-n} errores, el \res{topk-second-share}~\%
+tiene la clase correcta en segundo lugar, lo que equivale a \res{topk-gain-pp}~pp. La ganancia se concentra en los
+vehículos: Truck pasa de \res{topk-truck-top1} a \res{topk-truck-top2} (en el \res{topk-truck-second-share}~\% de sus
+errores la segunda opción es la buena), y Bus y Dump truck llegan a \res{topk-bus-top2} y \res{topk-dump-top2}. Los
+pares más frecuentes entre esos errores son Truck $\rightarrow$ Dump truck (\res{topk-pair1-n}), Dump truck
+$\rightarrow$ Truck (\res{topk-pair2-n}), Truck $\rightarrow$ Bus (\res{topk-pair3-n}) y Truck $\rightarrow$ Small car
+(\res{topk-pair4-n}). El modelo, por tanto, no está perdido: duda casi siempre entre dos clases concretas. Pero no
+duda en sus probabilidades: en los errores, la probabilidad mediana de la clase elegida es \res{topk-p1-errors} y la
+diferencia mediana con la segunda, \res{topk-margin-second}. Por eso recolocar umbrales por clase no recupera esos
+puntos (el ajuste de logits ya bajó la \emph{accuracy} en la entrega 3): para separar cada par haría falta
+información que el recorte no contiene, como el tamaño real del objeto.
+
+\begin{figure}[t]
+  \centering
+  \safegraphics[width=0.9\linewidth]{figures/topk_recall.png}{Top-1 frente a top-2}
+  \caption{\figcaption{topk_recall}}
+  \label{fig:topk}
+\end{figure}
+
 \textbf{Errores que quedan} (Figura~\ref{fig:confusion}). Se concentran entre vehículos: de los Truck, el
 \res{final-conf-truck-small-car} se predice como Small car, el \res{final-conf-truck-dump-truck} como Dump truck y el
 \res{final-conf-truck-bus} como Bus; y el \res{final-conf-bus-truck} de los Bus, como Truck. Desde arriba, estas

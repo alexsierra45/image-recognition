@@ -26,13 +26,41 @@
   pero Truck sigue en \res{final-ens-truck}.}
 \end{frame}
 
+% ---------- Top-2: cómo falla (EXP-082, receta de la entrega 4 en 5 folds = EXP-066) ----------
+\begin{frame}{Cuando falla, duda entre dos vehículos}
+  \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.36\textwidth}
+      \begin{itemize}
+        \item \textbf{Top-2} \res{topk-top2} frente a top-1 \res{topk-top1}: en el \res{topk-second-share}~\% de los errores, la clase correcta es la 2.ª opción
+        \item \textbf{Truck}: \res{topk-truck-top1} $\rightarrow$ \res{topk-truck-top2}
+        \item \textbf{Pares}: Truck $\rightarrow$ Dump truck (\res{topk-pair1-n}), y al revés (\res{topk-pair2-n}); Truck $\rightarrow$ Bus (\res{topk-pair3-n}) y $\rightarrow$ Small car (\res{topk-pair4-n})
+        \item Pero falla \textbf{con seguridad}: p mediana \res{topk-p1-errors}
+      \end{itemize}
+      \vspace{0.2cm}
+      \decisionblock{No es un problema de umbral: falta información que separe cada par.}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+      \begin{figure}
+        \centering
+        \safegraphics[width=\textwidth,height=0.62\textheight,keepaspectratio]{figures/topk_recall.png}{Top-1 frente a top-2}
+        \caption{\footnotesize \figcaptionshort{topk_recall}}
+      \end{figure}
+    \end{column}
+  \end{columns}
+  \speakernote{0.6}{Para ver cómo se equivoca, medimos la receta de la entrega 4 en validación cruzada sobre las
+  \res{n-images} imágenes. Si contamos también la segunda opción, la accuracy pasa de \res{topk-top1} a \res{topk-top2}: en dos
+  de cada tres errores la respuesta correcta era la segunda. En Truck, de \res{topk-truck-top1} a \res{topk-truck-top2}. Las dudas son siempre las
+  mismas parejas de vehículos. Pero cuando falla lo hace con seguridad, con una probabilidad mediana de \res{topk-p1-errors}, así que mover umbrales
+  no lo arregla: lo que falta es información para separar cada pareja.}
+\end{frame}
+
 \begin{frame}{Matriz de confusión del modelo final}
   \begin{figure}
     \centering
     \safegraphics[width=\textwidth,height=0.72\textheight,keepaspectratio]{figures/confusion.png}{Matriz de confusión}
     \caption{\footnotesize \figcaptionshort{confusion}}
   \end{figure}
-  \speakernote{0.8}{Lo que queda está entre vehículos. El \res{final-conf-truck-small-car} de los Truck se predice como Small car, el
-  \res{final-conf-truck-dump-truck} como Dump truck y el \res{final-conf-truck-bus} como Bus; y el \res{final-conf-bus-truck} de los Bus, como Truck.
-  Desde arriba y en un recorte reescalado, el tamaño real del objeto se pierde, y es justo lo que distingue estas clases.}
+  \speakernote{0.5}{En la matriz del modelo enviado se ve lo mismo: el \res{final-conf-truck-small-car} de los Truck va a Small car, el
+  \res{final-conf-truck-dump-truck} a Dump truck y el \res{final-conf-truck-bus} a Bus. Cada recorte se reescala a 224 píxeles, así que se pierde el
+  tamaño real del objeto, que es justo lo que distingue estas clases.}
 \end{frame}

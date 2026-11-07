@@ -14,5 +14,7 @@
 \expandafter\def\csname figcapshort@convergence\endcsname{Accuracy por época: desde cero frente a preentrenada (continua = val).}
 \expandafter\def\csname figcap@per_class_recall\endcsname{Recall de validación por clase del mejor modelo desde cero (VGG16 con BN, media de 3 semillas) y del modelo final de transfer learning (ensemble de 3 DINOv3-L, EXP-064). Las 13 clases.}
 \expandafter\def\csname figcapshort@per_class_recall\endcsname{Recall por clase: mejor modelo desde cero frente al final de TL.}
+\expandafter\def\csname figcap@topk_recall\endcsname{Recall por clase de la receta de la entrega 4 (DINOv3-L con stochastic depth) en validación cruzada de 5 folds (EXP-066, 18 746 imágenes fuera de fold): acierto en la primera opción (azul) y recall adicional si cuenta también la segunda (top-2). Etiquetas: ganancia en pp.}
+\expandafter\def\csname figcapshort@topk_recall\endcsname{Top-1 frente a top-2 por clase (receta de la entrega 4, 5 folds).}
 \expandafter\def\csname figcap@confusion\endcsname{Matriz de confusión de validación del modelo final (ensemble de 3 DINOv3-L con stochastic depth, EXP-064), normalizada por filas. Los errores que quedan se concentran entre vehículos: Truck, Small car, Bus y Dump truck.}
 \expandafter\def\csname figcapshort@confusion\endcsname{Matriz de confusión del modelo final (validación, por filas).}

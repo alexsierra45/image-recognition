@@ -83,6 +83,14 @@
   caption_es: "Recall de validación por clase del mejor modelo desde cero (VGG16 con BN, media de 3 semillas) y del modelo final de transfer learning (ensemble de 3 DINOv3-L, EXP-064). Las 13 clases."
   caption_slides_es: "Recall por clase: mejor modelo desde cero frente al final de TL."
 
+- id: topk_recall          # EXP-082: the delivery-4 recipe (EXP-066 = EXP-062 in 5 folds), out-of-fold
+  type: topk_recall
+  select: {analysis: analysis/EXP-082/topk_EXP-066_dinov3_dp.json}
+  options: {title: "Delivery-4 recipe, 5-fold OOF: top-1 vs top-2 recall"}
+  layout: full
+  caption_es: "Recall por clase de la receta de la entrega 4 (DINOv3-L con stochastic depth) en validación cruzada de 5 folds (EXP-066, 18 746 imágenes fuera de fold): acierto en la primera opción (azul) y recall adicional si cuenta también la segunda (top-2). Etiquetas: ganancia en pp."
+  caption_slides_es: "Top-1 frente a top-2 por clase (receta de la entrega 4, 5 folds)."
+
 - id: confusion            # always its own slide right before the conclusions (DEC-012)
   type: confusion
   select: {ensemble: EXP-064_ens_bag}

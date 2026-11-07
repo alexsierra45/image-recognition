@@ -465,6 +465,34 @@ def fig_transfer_spectrum(data, spec):
                  'criterion': 'the backbones listed in figure_specs.yaml', 'note': ''}
 
 
+def fig_topk_recall(data, spec):
+    """Per-class top-1 recall and the extra recall when the second choice also counts (top-2), stacked, from an
+    analysis JSON of tools/topk_analysis.py (select.analysis, path relative to experiments/)."""
+    sel, opt = spec['select'], spec.get('options', {})
+    with open(os.path.join(ROOT, 'experiments', sel['analysis']), encoding='utf-8') as ifs:
+        an = json.load(ifs)
+    names = list(an['per_class'])
+    t1 = np.array([an['per_class'][n]['top1'] for n in names])
+    t2 = np.array([an['per_class'][n]['top2'] for n in names])
+    fig, ax = ps.new_figure(spec['layout'], opt.get('height', 1.05))
+    xs = np.arange(len(names))
+    ax.bar(xs, t1, 0.7, color=ps.PALETTE[0], label='top-1 (acc %.3f)' % an['overall']['top1'])
+    ax.bar(xs, t2 - t1, 0.7, bottom=t1, color=ps.PALETTE[1], label='+ correct class 2nd (top-2 acc %.3f)' % an['overall']['top2'])
+    for x, a, b in zip(xs, t1, t2):
+        if b - a >= 0.05:
+            ax.text(x, b + 0.01, '+%.0f' % (100 * (b - a)), ha='center', va='bottom', fontsize=6, color=ps.INK2)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(names, rotation=40, ha='right')
+    ax.set_ylim(*opt.get('ylim', (0.5, 1.13)))
+    ax.set_ylabel('recall (5-fold OOF)')
+    ax.set_title(opt.get('title', 'Top-1 vs top-2 recall per class'))
+    ax.grid(axis='x', visible=False)
+    ax.set_yticks([0.5, 0.6, 0.7, 0.8, 0.9, 1.0])
+    ax.legend(fontsize=7, loc='upper center', ncol=2)
+    return fig, {'included': [sel['analysis']], 'omitted': [], 'criterion': 'all 13 classes, out-of-fold predictions',
+                 'note': ''}
+
+
 def cfg_path(c, path):
     for k in path.split('.'):
         c = c[k]
@@ -623,7 +651,7 @@ def fig_activation(data, spec):
 
 TYPES = {'class_distribution': fig_class_distribution, 'sweep': fig_sweep, 'capacity': fig_capacity, 'strength': fig_strength,
          'bars': fig_bars, 'dumbbell': fig_dumbbell, 'capacity_reg': fig_capacity_reg, 'learning_curves': fig_learning_curves, 'per_class_recall': fig_per_class_recall,
-         'confusion': fig_confusion, 'group_sweep': fig_group_sweep, 'transfer_spectrum': fig_transfer_spectrum, 'stopping': fig_stopping, 'activation': fig_activation}
+         'confusion': fig_confusion, 'group_sweep': fig_group_sweep, 'transfer_spectrum': fig_transfer_spectrum, 'topk_recall': fig_topk_recall, 'stopping': fig_stopping, 'activation': fig_activation}
 NEEDS_CFG = {'progress': fig_progress, 'ablation': fig_ablation}
 
 
