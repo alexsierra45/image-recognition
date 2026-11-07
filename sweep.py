@@ -1187,6 +1187,48 @@ for _k in FOLD_IDS:
     globals()['cv80_f%d' % _k] = lambda k=_k: cv80([k])
 
 
+def full81(seeds=SEEDS):
+    # EXP-081 (IDEA-036): the EXP-067 recipe (it won: EXP-080 does not beat it) trained on all 18 746 labelled images, one
+    # model per seed (deep ensemble, not bagging: EXP-047). The recipe has no early stopping: 30 fixed epochs, warmup +
+    # cosine to 0, the last epoch (EMA weights) is kept. No held-out data: the 'val' metrics are on seen images.
+    for seed in seeds:
+        run_isolated(seeded('EXP-081_full_dinov3_recipe', seed), 'EXP-081', 'd5', 'EXP-067 recipe on all the labelled images',
+                     merge_cfg(D5_VIT, seed=seed, train_on_all=True, save='weights'),
+                     notes='train_on_all: validation used for training, val metrics not a measure')
+
+
+for _s in SEEDS:   # one SLURM job per seed: sbatch ... slurm/run.sbatch sweep.py full81_s1
+    globals()['full81_s%d' % _s] = lambda s=_s: full81([s])
+
+
+def full_test_probs(run_ids):
+    """Mean test probabilities of weights-only runs (rebuilt from their config in experiments.csv)."""
+    import json
+    import keras
+    from experiment_utils import DEFAULT_CFG, MODELS_DIR, build_model, predict_probs
+    from xview_data import load_cache
+    rows = pd.read_csv(CSV_PATH).drop_duplicates('id', keep='last').set_index('id')
+    probs = []
+    for r in run_ids:
+        cfg = merge_cfg(DEFAULT_CFG, **json.loads(rows.loc[r, 'config']))
+        x_test = load_cache('test', cfg['res'])
+        keras.backend.clear_session()
+        model = build_model(cfg, None)
+        model.load_weights(os.path.join(MODELS_DIR, r + '.weights.h5'))
+        probs.append(predict_probs(model, x_test, np.arange(len(x_test)), cfg['eval_batch_size']))
+        print('predicted', r, flush=True)
+    return np.mean(probs, 0)
+
+
+def sub81():
+    # EXP-081: test probabilities of the 3 full-data models -> experiments/ensembles/EXP-081_test_probs.npz (key 'test').
+    # The zip is built afterwards on the login node with tools/combine_submissions.py (alone, or with EXP-065, as EXP-079).
+    from experiment_utils import EXP_DIR
+    p = full_test_probs([seeded('EXP-081_full_dinov3_recipe', s) for s in SEEDS])
+    np.savez(os.path.join(EXP_DIR, 'ensembles', 'EXP-081_test_probs.npz'), test=p)
+    print('test probabilities -> experiments/ensembles/EXP-081_test_probs.npz', flush=True)
+
+
 def cv_test_probs(prefix, folds=FOLD_IDS):
     """Mean test probabilities of the 5 fold models of a CV experiment (plan, phase 7: no retraining on all the data; each
     model saw 80 % of the images and is validated). Rebuilt from experiments/configs/<prefix>.json + its .weights.h5."""
