@@ -1,0 +1,27 @@
+The following modules were not unloaded:
+  (Use "module --force purge" to unload all):
+
+  1) apps/2021
+host=r2n8.hpc.lan job=1369946 gres=3 commit=35fa6a4 start=2026-11-07T19:44:23+00:00
+cmd: python sweep.py sub81
+name, memory.total [MiB], driver_version
+NVIDIA L40S, 46068 MiB, 545.23.08
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1794080667.972204   22766 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1794080672.797427   22766 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+==== sub81 ====
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(128, 224, 224, 3))
+  warnings.warn(msg)
+Could not load symbol cuStreamGetGreenCtx. Error: /lib64/libcuda.so.1: undefined symbol: cuStreamGetGreenCtx
+/media/beegfs/home_nuevo/y404/y404034/image-recognition/.venv/lib/python3.13/site-packages/keras/src/models/functional.py:241: UserWarning: The structure of `inputs` doesn't match the expected structure.
+Expected: {'pixel_values': 'pixel_values'}
+Received: inputs=Tensor(shape=(None, 224, 224, 3))
+  warnings.warn(msg)
+predicted EXP-081_full_dinov3_recipe
+predicted EXP-081_full_dinov3_recipe_seed2
+predicted EXP-081_full_dinov3_recipe_seed3
+test probabilities -> experiments/ensembles/EXP-081_test_probs.npz
+end=2026-11-07T19:46:28+00:00 exit=0
