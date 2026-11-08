@@ -111,8 +111,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-080 | 2026-11-06 | D5 | Receta de EXP-067 con MixUp en lugar de CutMix (`cutmix_share` 0), un factor (IDEA-038) | EXP-067 | OOF 0,857 [0,852; 0,862] / 0,872 / 0,580 | −0,08 pp [−0,32; +0,17], no concluyente; mean recall −0,31 pp [−0,61; −0,04] | `experiments/oof/EXP-080_dinov3_nocutmix_f*`, `experiments/cv/EXP-080_dinov3_nocutmix*` | ejecutado (refutada: se mantiene EXP-067) |
 | EXP-081 | 2026-11-07 | D5 | Receta de EXP-067 con las 18 746 imágenes etiquetadas, 3 semillas (IDEA-036) | EXP-067 | — (sin validación: todas las imágenes se usan para entrenar) | — | `experiments/ensembles/EXP-081_test_probs.npz`, `submissions/EXP-081_mix/`, `submissions/EXP-081_solo/` | ejecutado; **test: mix 86,64 % (envío previsto), solo 86,89 %** |
 | EXP-082 | 2026-11-07 | D4 (informe) | Top-k de la receta de la entrega 4 en 5 folds y cómo falla cuando la clase correcta es la 2.ª opción (análisis, sin GPU) | EXP-066 | top-1 0,854 · **top-2 0,949** [0,946; 0,952] · top-3 0,982 | 65 % de los errores tienen la clase correcta 2.ª (+9,5 pp); Truck 0,59 → 0,89 | `experiments/analysis/EXP-082/topk_EXP-066_dinov3_dp.json` | ejecutado |
-| EXP-083 | 2026-11-08 | D5 | Receta de EXP-067 + volteos aleatorios (grupo D4 completo), un factor (IDEA-039) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-083_dinov3_d4_f*` | preparado |
-| EXP-084 | 2026-11-08 | D5 | Cribado en los folds 1-2 de 4 variantes de un factor de la receta de EXP-067: label smoothing 0, drop path 0,1, lr 8e-5, LLRD 0,9 (IDEA-040) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-084_*`, `experiments/cv/screen_*` | preparado |
+| EXP-083 | 2026-11-08 | D5 | Receta de EXP-067 + volteos aleatorios (grupo D4 completo), un factor (IDEA-039) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-083_dinov3_d4_f*` | enviado (trabajos 1370588..1370592) |
+| EXP-084 | 2026-11-08 | D5 | Cribado en los folds 1-2 de 4 variantes de un factor de la receta de EXP-067: label smoothing 0, drop path 0,1, lr 8e-5, LLRD 0,9 (IDEA-040) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-084_*`, `experiments/cv/screen_*` | enviado (trabajos 1370580..1370587) |
 
 ---
 
@@ -1555,7 +1555,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Conclusión:** el modelo no está perdido: casi siempre duda entre dos vehículos concretos. Pero se equivoca con probabilidades altas, así que reajustar umbrales no recupera esos puntos (coherente con EXP-041 y EXP-072: el ajuste de logits baja la accuracy). Falta información que separe cada par (el tamaño real se pierde al reescalar a 224 px, EXP-053). Va al informe y a las slides de las entregas 3 y 4 como figura `topk_recall` (CHG-052).
 
 ### EXP-083: La receta de EXP-067 con volteos: el grupo D4 completo (IDEA-039)
-- **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067 (mismos 5 folds y semillas: comparación pareada) · **Estado:** preparado (`sweep.py cv83_f1..f5`)
+- **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067 (mismos 5 folds y semillas: comparación pareada) · **Estado:** enviado (`sweep.py cv83_f1..f5`; trabajos 1370588..1370592, L40S, 8 CPU, 16 GB, 3 h 30; commit `124e368`)
 - **Hipótesis:** una foto aérea no tiene «arriba» ni lateralidad, así que las 8 transformaciones del grupo diedro D4 (4 rotaciones × espejo) conservan la etiqueta. EXP-067 solo usa las 4 rotaciones: la mitad de las vistas válidas. Añadir los volteos duplica las vistas distintas de cada imagen y debería reducir algo más la memorización [R8, §7.4]. En la ffNN (EXP-015), D4 y las rotaciones solas dieron casi lo mismo (0,656 frente a 0,654 de mean recall), así que se espera una ganancia pequeña; con el ViT nunca se probó.
 - **Cambio (un factor):** `augment` = rotaciones de 90° + volteos horizontal y vertical aleatorios + desplazamientos de 7 px (antes, sin volteos). El resto, receta de EXP-067.
 - **Coste:** 5 trabajos de ~3 h (L40S).
@@ -1563,7 +1563,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Resultados:** pendiente.
 
 ### EXP-084: Cribado de 4 variantes de la receta de EXP-067 en 2 folds (IDEA-040)
-- **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067, folds 1 y 2 (mismas imágenes y semillas) · **Estado:** preparado (`sweep.py scr84_<variante>_f1/f2`)
+- **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067, folds 1 y 2 (mismas imágenes y semillas) · **Estado:** enviado (`sweep.py scr84_<variante>_f1/f2`; trabajos 1370580-81 `ls0`, 1370582-83 `dp01`, 1370584-85 `lr8e5`, 1370586-87 `llrd09`, L40S, 8 CPU, 16 GB, 3 h 30; commit `124e368`)
 - **Motivación:** la receta de EXP-067 se copió de BEiT/MAE/DeiT [R80, R82] y nunca se ajustó a estos datos. Indicio de regularización excesiva: accuracy de entrenamiento 0,92 y mejor época casi siempre al final (23-30 de 30), en EXP-067 y en EXP-080. Probar cada variante en los 5 folds costaría ~15 h; un cribado en 2 folds (~6 h) descarta las que pierden claramente y reserva la confirmación para las prometedoras, la idea de las eliminatorias sucesivas de Hyperband [R83].
 - **Variantes (cada una cambia un solo factor frente a EXP-067):**
 
