@@ -1187,6 +1187,38 @@ for _k in FOLD_IDS:
     globals()['cv80_f%d' % _k] = lambda k=_k: cv80([k])
 
 
+def cv83(folds=FOLD_IDS):
+    # EXP-083: the EXP-067 recipe with random horizontal / vertical flips added to the 90-degree rotations: the whole D4
+    # group (8 views) instead of 4 of them. Overhead imagery has no canonical orientation or handedness (EXP-015, ffNN).
+    cv_runs('EXP-083_dinov3_d4', 'EXP-083', 'EXP-067 recipe + random flips (full D4 group)',
+            merge_cfg(D5_VIT, augment=['rot90', 'flip', 'shift7']), folds)
+
+
+for _k in FOLD_IDS:
+    globals()['cv83_f%d' % _k] = lambda k=_k: cv83([k])
+
+
+# EXP-084: screening of 4 single-factor variants of the EXP-067 recipe on folds 1 and 2 only (paired with EXP-067 on the
+# same folds; tools/cv_eval.py screen). The promotion rule is fixed in the logbook before running; promoted variants get
+# folds 3-5 with the same function and are judged on the 5 folds with compare().
+SCREEN84 = {
+    'ls0': dict(label_smoothing=0.0),            # less regularisation: train acc 0.92 and best epoch at the end
+    'dp01': dict(drop_path=0.1),                 # idem
+    'lr8e5': dict(optimizer={'lr': 8e-5}),       # higher peak lr (EXP-067 copied 5e-5 from BEiT/MAE, never tuned here)
+    'llrd09': dict(optimizer={'llrd': 0.9}),     # lower layers move more (0.9^23 = 0.09 instead of 0.024)
+}
+
+
+def scr84(name, folds=(1, 2)):
+    cv_runs('EXP-084_%s' % name, 'EXP-084', 'EXP-067 recipe, screening variant %s: %s' % (name, SCREEN84[name]),
+            merge_cfg(D5_VIT, **SCREEN84[name]), list(folds))
+
+
+for _n in SCREEN84:
+    for _k in FOLD_IDS:   # sbatch ... slurm/run.sbatch sweep.py scr84_ls0_f1
+        globals()['scr84_%s_f%d' % (_n, _k)] = lambda n=_n, k=_k: scr84(n, [k])
+
+
 def full81(seeds=SEEDS):
     # EXP-081 (IDEA-036): the EXP-067 recipe (it won: EXP-080 does not beat it) trained on all 18 746 labelled images, one
     # model per seed (deep ensemble, not bagging: EXP-047). The recipe has no early stopping: 30 fixed epochs, warmup +

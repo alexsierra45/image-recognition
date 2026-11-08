@@ -25,7 +25,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 85,20 % con la entrega 4 (EXP-065, 3 DINOv3-L reentrenados con train + validación); 81,65 % con la entrega 3 (EXP-051, ensemble de EXP-048 reentrenado con train + validación)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
 | Diagnóstico | Entrega 2: la regularización explícita tampoco ayuda con redes más anchas (EXP-024); desplazamientos y TTA no mejoran (EXP-025..EXP-027); label smoothing descartado (EXP-022) y promedio de semillas no concluyente (EXP-023, +0,6 pp); errores restantes en vehículos entre sí y Building como cajón de objetos pequeños. Ruido entre semillas σ ≈ 1–2 pp (EXP-009). Las mejoras grandes: resolución 16×16 (fase 2), desbalance (fase 7) y D4 (fase 8). La regularización clásica no ayuda (EXP-013). Límite: el sesgo del MLP sobre píxeles; los vehículos se confunden entre sí y Truck se queda en recall 0,28 |
-| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Hechos: EXP-066 (línea base, OOF 0,854), **EXP-067 aceptado (OOF 0,858, +0,37 pp [+0,01; +0,71])**, EXP-070 (DINOv2-B, 0,832), EXP-071 (w = 1: sin ensemble) y EXP-072 (τ = 0: el ajuste baja la accuracy). EXP-068 a 448 px descartado tras el fold 1 (+0,13 pp, no concluyente, coste ×4,2). **EXP-073: zip verificado en `submissions/EXP-073/` (93,7 % de concordancia con EXP-065), a falta de que el usuario lo revise y lo envíe.** Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065; nota 85,20 %); falta su notebook. **2026-11-06, plan del usuario en 3 pasos:** (1) EXP-079, media de los 8 modelos ya entrenados: zip en `submissions/EXP-079/`, nuevo candidato de envío (sustituto OOF +0,27 pp); (2) EXP-080, ablación de CutMix en 5 folds: **refutada** (−0,08 pp, no concluyente; Truck sin cambios), se mantiene la receta de EXP-067; (3) EXP-081 (IDEA-036), receta de EXP-067 con el 100 % de los datos, 3 semillas: ejecutado. **Test: `EXP-081_mix` 86,64 % (+1,44 pp sobre la entrega 4; envío fijado de antemano, el que se reporta)**; `EXP-081_solo` 86,89 %, enviado también, diferencia no fiable (~6 imágenes) |
+| Próximo paso | **Entrega 5 (2026-10-29, DEC-023):** plan de 7 fases con validación cruzada de 5 folds. Hechos: EXP-066 (línea base, OOF 0,854), **EXP-067 aceptado (OOF 0,858, +0,37 pp [+0,01; +0,71])**, EXP-070 (DINOv2-B, 0,832), EXP-071 (w = 1: sin ensemble) y EXP-072 (τ = 0: el ajuste baja la accuracy). EXP-068 a 448 px descartado tras el fold 1 (+0,13 pp, no concluyente, coste ×4,2). **EXP-073: zip verificado en `submissions/EXP-073/` (93,7 % de concordancia con EXP-065), a falta de que el usuario lo revise y lo envíe.** Fase 4 (pista de tamaño) saltada: no hay cajas originales. La entrega 4 está cerrada en el modelo (EXP-065; nota 85,20 %); falta su notebook. **2026-11-06, plan del usuario en 3 pasos:** (1) EXP-079, media de los 8 modelos ya entrenados: zip en `submissions/EXP-079/`, nuevo candidato de envío (sustituto OOF +0,27 pp); (2) EXP-080, ablación de CutMix en 5 folds: **refutada** (−0,08 pp, no concluyente; Truck sin cambios), se mantiene la receta de EXP-067; (3) EXP-081 (IDEA-036), receta de EXP-067 con el 100 % de los datos, 3 semillas: ejecutado. **Test: `EXP-081_mix` 86,64 % (+1,44 pp sobre la entrega 4; envío fijado de antemano, el que se reporta)**; `EXP-081_solo` 86,89 %, enviado también, diferencia no fiable (~6 imágenes). **2026-11-08:** mejora de la receta con validación cruzada: EXP-083 (volteos, 5 folds) y EXP-084 (cribado de 4 variantes en los folds 1-2) |
 
 ## Índice de experimentos
 
@@ -111,6 +111,8 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-080 | 2026-11-06 | D5 | Receta de EXP-067 con MixUp en lugar de CutMix (`cutmix_share` 0), un factor (IDEA-038) | EXP-067 | OOF 0,857 [0,852; 0,862] / 0,872 / 0,580 | −0,08 pp [−0,32; +0,17], no concluyente; mean recall −0,31 pp [−0,61; −0,04] | `experiments/oof/EXP-080_dinov3_nocutmix_f*`, `experiments/cv/EXP-080_dinov3_nocutmix*` | ejecutado (refutada: se mantiene EXP-067) |
 | EXP-081 | 2026-11-07 | D5 | Receta de EXP-067 con las 18 746 imágenes etiquetadas, 3 semillas (IDEA-036) | EXP-067 | — (sin validación: todas las imágenes se usan para entrenar) | — | `experiments/ensembles/EXP-081_test_probs.npz`, `submissions/EXP-081_mix/`, `submissions/EXP-081_solo/` | ejecutado; **test: mix 86,64 % (envío previsto), solo 86,89 %** |
 | EXP-082 | 2026-11-07 | D4 (informe) | Top-k de la receta de la entrega 4 en 5 folds y cómo falla cuando la clase correcta es la 2.ª opción (análisis, sin GPU) | EXP-066 | top-1 0,854 · **top-2 0,949** [0,946; 0,952] · top-3 0,982 | 65 % de los errores tienen la clase correcta 2.ª (+9,5 pp); Truck 0,59 → 0,89 | `experiments/analysis/EXP-082/topk_EXP-066_dinov3_dp.json` | ejecutado |
+| EXP-083 | 2026-11-08 | D5 | Receta de EXP-067 + volteos aleatorios (grupo D4 completo), un factor (IDEA-039) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-083_dinov3_d4_f*` | preparado |
+| EXP-084 | 2026-11-08 | D5 | Cribado en los folds 1-2 de 4 variantes de un factor de la receta de EXP-067: label smoothing 0, drop path 0,1, lr 8e-5, LLRD 0,9 (IDEA-040) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-084_*`, `experiments/cv/screen_*` | preparado |
 
 ---
 
@@ -1552,6 +1554,35 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - Con la receta de la entrega 5 (EXP-067, medido en esta sesión sin guardar): top-2 0,950, 65 % de los errores con la correcta 2.ª, margen mediano 0,42 (más bajo por el label smoothing).
 - **Conclusión:** el modelo no está perdido: casi siempre duda entre dos vehículos concretos. Pero se equivoca con probabilidades altas, así que reajustar umbrales no recupera esos puntos (coherente con EXP-041 y EXP-072: el ajuste de logits baja la accuracy). Falta información que separe cada par (el tamaño real se pierde al reescalar a 224 px, EXP-053). Va al informe y a las slides de las entregas 3 y 4 como figura `topk_recall` (CHG-052).
 
+### EXP-083: La receta de EXP-067 con volteos: el grupo D4 completo (IDEA-039)
+- **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067 (mismos 5 folds y semillas: comparación pareada) · **Estado:** preparado (`sweep.py cv83_f1..f5`)
+- **Hipótesis:** una foto aérea no tiene «arriba» ni lateralidad, así que las 8 transformaciones del grupo diedro D4 (4 rotaciones × espejo) conservan la etiqueta. EXP-067 solo usa las 4 rotaciones: la mitad de las vistas válidas. Añadir los volteos duplica las vistas distintas de cada imagen y debería reducir algo más la memorización [R8, §7.4]. En la ffNN (EXP-015), D4 y las rotaciones solas dieron casi lo mismo (0,656 frente a 0,654 de mean recall), así que se espera una ganancia pequeña; con el ViT nunca se probó.
+- **Cambio (un factor):** `augment` = rotaciones de 90° + volteos horizontal y vertical aleatorios + desplazamientos de 7 px (antes, sin volteos). El resto, receta de EXP-067.
+- **Coste:** 5 trabajos de ~3 h (L40S).
+- **Éxito (DEC-023):** accuracy OOF que mejora con IC pareado que excluye el 0 o ≥ 4/5 folds que mejoran.
+- **Resultados:** pendiente.
+
+### EXP-084: Cribado de 4 variantes de la receta de EXP-067 en 2 folds (IDEA-040)
+- **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067, folds 1 y 2 (mismas imágenes y semillas) · **Estado:** preparado (`sweep.py scr84_<variante>_f1/f2`)
+- **Motivación:** la receta de EXP-067 se copió de BEiT/MAE/DeiT [R80, R82] y nunca se ajustó a estos datos. Indicio de regularización excesiva: accuracy de entrenamiento 0,92 y mejor época casi siempre al final (23-30 de 30), en EXP-067 y en EXP-080. Probar cada variante en los 5 folds costaría ~15 h; un cribado en 2 folds (~6 h) descarta las que pierden claramente y reserva la confirmación para las prometedoras, la idea de las eliminatorias sucesivas de Hyperband [R83].
+- **Variantes (cada una cambia un solo factor frente a EXP-067):**
+
+  | Variante | Factor | EXP-067 | Variante | Por qué |
+  |---|---|---|---|---|
+  | `ls0` | label smoothing | 0,1 | 0 | menos regularización; además, el label smoothing comprime los logits [R39] |
+  | `dp01` | stochastic depth | 0,2 | 0,1 | menos regularización [R76] |
+  | `lr8e5` | lr pico | 5e-5 | 8e-5 | la lr suele ser el hiperparámetro más sensible del fine-tuning de ViT [R64] |
+  | `llrd09` | LLRD por bloque | 0,85 | 0,9 | las capas bajas se mueven más (factor del bloque 0: 0,09 en vez de 0,024) |
+
+- **Regla de promoción (fijada antes de lanzar):**
+  1. Se compara cada variante con EXP-067 en las imágenes de los folds 1 y 2 (`tools/cv_eval.py screen 1,2 …`).
+  2. Pasan a los 5 folds (se lanzan sus folds 3-5) las variantes con Δ accuracy ≥ +0,2 pp, como mucho las 2 mejores; empates por mean recall. Si ninguna llega, ninguna pasa.
+  3. La decisión final es la regla de DEC-023 sobre los 5 folds. Como los folds 1-2 sirvieron para elegir, se informa también de la diferencia en los folds 3-5 por separado, la única libre de ese sesgo de selección [R84].
+  4. Si ganan dos variantes, combinarlas es otro experimento (no se supone que las ganancias se sumen).
+- **Límite del cribado:** en 2 folds (~7 500 imágenes) el IC pareado mide ±0,4-0,5 pp. Solo descarta lo que pierde claramente. Ejemplo de su ruido: EXP-067 frente a EXP-066 da −0,16 pp en los folds 1-2, pero +0,37 pp [+0,01; +0,71] en los 5.
+- **Coste:** 8 trabajos de ~3 h (4 variantes × 2 folds) + los folds 3-5 de las promovidas (~9 h cada una).
+- **Resultados:** pendiente.
+
 ## Registro de cambios (CHG)
 
 ### CHG-001: Infraestructura de la bitácora (2026-10-02)
@@ -2134,6 +2165,13 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 - **Verificación:** `make bundle D=03_04`: 0 errores; slides 10 frames de contenido y 10,1 min de notas; informe ~10,0 páginas estimadas (aviso esperado, el usuario pidió 8-10). Mismo orden de figuras en informe y slides.
 - **Efecto en runs anteriores:** ninguno. Entregas 1 y 2: el tipo de figura nuevo no cambia los existentes.
 
+### CHG-052: Cribado en un subconjunto de folds y variantes de la receta (2026-11-08)
+- **Qué:**
+  - `tools/cv_eval.py screen <folds> <base> <candidatas…>`: diferencia pareada de cada candidata frente a la base, solo en las imágenes de los folds indicados, con IC bootstrap pareado. No da veredicto: la regla de promoción está en la bitácora (EXP-084). Comprobado con EXP-066 y EXP-080 frente a EXP-067 en los folds 1-2: las diferencias por fold coinciden con las de `compare`.
+  - `sweep.py`: `cv83` / `cv83_f1..f5` (EXP-083) y `scr84` / `scr84_<variante>_f<k>` con el diccionario `SCREEN84` (EXP-084). Se comprobó que cada configuración difiere de `D5_VIT` exactamente en el factor declarado.
+- **Por qué:** IDEA-039 e IDEA-040, aprobadas por el usuario el 2026-11-08.
+- **Efecto en runs anteriores:** ninguno.
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
@@ -2453,6 +2491,12 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 ### IDEA-038: Sustituir CutMix por MixUp en la receta de EXP-067 · probada → EXP-080 (refutada: −0,08 pp, Truck sin cambios)
 - **Qué / por qué:** ver EXP-080. Ataca el error de los vehículos: CutMix puede tapar el objeto pequeño centrado sin quitarle su parte de la etiqueta.
 
+### IDEA-039: Volteos además de las rotaciones (grupo D4 completo) en la receta del ViT · en prueba → EXP-083
+- **Qué / por qué:** ver EXP-083. Barata y con fundamento: las 8 vistas D4 de una foto aérea son igual de válidas.
+
+### IDEA-040: Ajustar los hiperparámetros de la receta de EXP-067 por eliminatorias · en prueba → EXP-084
+- **Qué / por qué:** ver EXP-084. Cribado en 2 folds y confirmación en 5 de las variantes prometedoras. Riesgo explícito: con muchas pruebas sobre los mismos folds alguna puede ganar por azar; por eso hay una regla fijada de antemano y se informa de los folds 3-5 por separado.
+
 ### DEC-001: La raíz del proyecto es `image_recognition/` (2026-10-02)
 Aquí están el repositorio git, `CLAUDE.md`, la bitácora y la documentación. No se usa material de la carpeta padre: la documentación necesaria se añade a `references/`.
 
@@ -2716,6 +2760,8 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **[R81]** Polyak, Juditsky (1992). *Acceleration of Stochastic Approximation by Averaging*. SIAM J. Control Optim. (promedio de pesos; la EMA es su versión exponencial, usada en DeiT [R82])
 - **[R82]** Touvron et al. (2021). *Training data-efficient image transformers & distillation through attention*. ICML. (DeiT: receta de ViT con MixUp/CutMix, label smoothing y EMA)
 
+- **[R83]** Li, Jamieson, DeSalvo, Rostamizadeh, Talwalkar (2018). *Hyperband: A Novel Bandit-Based Approach to Hyperparameter Optimization*. JMLR 18(185). (eliminatorias sucesivas: evaluar muchas configuraciones con poco presupuesto y dar más solo a las mejores)
+- **[R84]** Cawley, Talbot (2010). *On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation*. JMLR 11. (elegir con los mismos datos con los que se evalúa sesga la estimación al alza)
 ## Plantillas
 
 <details>

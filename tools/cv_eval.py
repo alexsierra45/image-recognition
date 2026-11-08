@@ -2,6 +2,8 @@
 
     python tools/cv_eval.py summary EXP-066_dinov3_dp            # OOF + per-fold metrics, bootstrap CI, confusion matrix
     python tools/cv_eval.py compare EXP-066_dinov3_dp EXP-067_x  # paired comparison (new vs base) and decision rule
+    python tools/cv_eval.py screen 1,2 EXP-067_x EXP-084_a ...   # screening on a subset of folds (EXP-084): paired
+                                                                 # difference of each candidate vs the base, no verdict
 
 A CV model is the 5 runs '<prefix>_f1' .. '<prefix>_f5'; its OOF probabilities are experiments/oof/<run>_probs.npy and
 _idx.npy. Outputs go to experiments/cv/. The OOF predictions come from the epoch selected on the same fold, so they are
@@ -54,6 +56,49 @@ def load_oof(prefix):
         fold_of[idx] = k
     assert not np.isnan(probs).any(), '%s: some images have no OOF prediction' % prefix
     return probs, fold_of, y
+
+
+def load_folds(prefix, folds):
+    """(probs, fold of each image, labels) restricted to the validation images of `folds` (screening, EXP-084)."""
+    _, y = load_train_annotations()
+    idx, probs, fold_of = [], [], []
+    for k in folds:
+        run = '%s_f%d' % (prefix, k)
+        i = np.load(os.path.join(OOF_DIR, run + '_idx.npy'))
+        idx.append(i)
+        probs.append(np.load(os.path.join(OOF_DIR, run + '_probs.npy')).astype(np.float64))
+        fold_of.append(np.full(len(i), k))
+    idx = np.concatenate(idx)
+    return np.concatenate(probs), np.concatenate(fold_of), y[idx], idx
+
+
+def screen(folds, base, candidates):
+    """Screening (EXP-084): paired difference candidate - base on the images of `folds` only, with a paired bootstrap
+    interval. No accept/reject verdict: the promotion rule is fixed in the logbook, and promoted candidates are confirmed
+    on the 5 folds with compare()."""
+    pb, fold_of, y, idx = load_folds(base, folds)
+    rows = []
+    for c in candidates:
+        pc, _, _, idx_c = load_folds(c, folds)
+        assert np.array_equal(idx, idx_c), c
+        rng = np.random.default_rng(1)
+        a, b, n = pb.argmax(1), pc.argmax(1), len(y)
+        d = np.array([_fast(y[i], b[i]) - _fast(y[i], a[i]) for i in (rng.integers(0, n, n) for _ in range(N_BOOT))])
+        mb, mc = _fast(y, a), _fast(y, b)
+        fd = [_fast(y[fold_of == k], b[fold_of == k])[0] - _fast(y[fold_of == k], a[fold_of == k])[0] for k in folds]
+        rows.append({'candidate': c, 'acc': float(mc[0]), 'mean_recall': float(mc[1]), 'min_recall': float(mc[2]),
+                     'diff': {q: float(mc[j] - mb[j]) for j, q in enumerate(METRICS)},
+                     'ci95_acc': [float(np.percentile(d[:, 0], 2.5)), float(np.percentile(d[:, 0], 97.5))],
+                     'per_fold_diff_acc': dict(zip(map(str, folds), map(float, fd)))})
+        r = rows[-1]
+        print('%-28s acc %.4f  d_acc %+.2f pp [%+.2f, %+.2f]  per fold %s | d_mean_recall %+.2f  d_min_recall %+.2f' % (
+            c, r['acc'], 100 * r['diff']['acc'], *(100 * np.array(r['ci95_acc'])),
+            ' '.join('%+.2f' % (100 * v) for v in fd), 100 * r['diff']['mean_recall'], 100 * r['diff']['min_recall']))
+    print('base %s on folds %s: acc %.4f' % (base, folds, _fast(y, pb.argmax(1))[0]))
+    os.makedirs(CV_DIR, exist_ok=True)
+    with open(os.path.join(CV_DIR, 'screen_%s_folds%s.json' % (base, ''.join(map(str, folds)))), 'w') as ofs:
+        json.dump({'base': base, 'folds': folds, 'candidates': rows}, ofs, indent=1)
+    return rows
 
 
 def per_fold(y, probs, fold_of):
@@ -165,5 +210,7 @@ if __name__ == '__main__':
     elif cmd == 'compare':
         (pb, fold_of, y), (pn, _, _) = load_oof(names[0]), load_oof(names[1])
         print_compare(compare(names[0], pb, names[1], pn, fold_of, y))
+    elif cmd == 'screen':
+        screen([int(k) for k in names[0].split(',')], names[1], names[2:])
     else:
         sys.exit(__doc__)
