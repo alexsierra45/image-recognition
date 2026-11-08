@@ -1521,6 +1521,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   | `submissions/EXP-081_solo/` | 3 de EXP-081 | 93,3 % | 96,6 % | 98,1 % |
 
   Los dos: 2 365 anotaciones, las 13 clases presentes. Hechos con `tools/combine_submissions.py` (ids `EXP-081_mix` / `EXP-081_solo`, para no pisar `EXP-081_test_probs.npz`). Según DEC-020, no se analiza la distribución predicha.
+- **Cambio frente a la entrega 4** (contado a petición del usuario el 2026-11-08, después de fijar el envío; descriptivo, no decide nada, DEC-020): `EXP-081_mix` cambia la clase de 73 de las 2 365 imágenes del test (3,1 %), el 77 % de ellas entre vehículos (Truck, Small car, Bus, Dump truck) o barcos. `EXP-081_solo` cambia 158 (6,7 %) y EXP-079, 91 (3,8 %).
 - **Conclusión:** los modelos entrenaron como se esperaba. El envío previsto antes de ver el test es `EXP-081_mix`. **Pendiente:** la nota del challenge (el usuario decide qué zip envía; un solo envío, DEC-020).
 
 ### EXP-082: Top-2 de la receta de la entrega 4 y cómo falla el modelo (para el informe de las entregas 3 y 4)
@@ -2231,6 +2232,12 @@ Aun con el rango 29-65, el ruido global de accuracy sale 6,9 pp por el colapso d
 
 ### ISS-024: La LLRD no encontraba los bloques de DINOv3 en el modelo real · resuelta (→ CHG-046, corrección de `llrd_block`)
 Los trabajos 1351935 y 1351936 (EXP-067, folds 4 y 5) se pararon al construir el optimizador. Fue la salvaguarda de CHG-046 («no encoder blocks found»), no un fallo del entrenamiento: no llegó a correr ningún paso. Causa: `from_preset` crea el backbone con el nombre `dinov3_backbone`, y keras-hub antepone ese nombre a sus capas (`dinov3_backbone_encoder/layers_i/…`, `dinov3_backbone_embeddings/…`). El test usaba un backbone sin nombre, con rutas `encoder/…`, y el patrón solo aceptaba `encoder/` al principio de la ruta o después de una `/`. **Resolución:** el patrón acepta también `_encoder/` y `_embeddings/`, y el test construye el backbone con `name='dinov3_backbone'`, como `from_preset`; los 6 tests vuelven a pasar. Los folds 4 y 5 se reenviaron (1351942 y 1351943); los folds 1-3, todavía en cola, arrancarán con el código corregido. **Lección**, la misma que la de ISS-022: el test tiene que reproducir el objeto real, no uno parecido.
+
+### ISS-026: El commit `35fa6a4` incluye trabajo de otra sesión con un mensaje que no lo describe · aceptada (no se reescribe la historia)
+- **Qué pasó (2026-11-07):** el commit `35fa6a4` («EXP-080: borrados sus 5 pesos») se hizo con `git commit -a` mientras otra sesión tenía cambios sin commitear. Se llevó, además del cambio de la bitácora sobre los pesos de EXP-080, el trabajo de EXP-082 (análisis top-k para el informe de las entregas 3 y 4): su entrada en LOGBOOK.md, `reports/delivery_03_04/` (`delivery.yaml`, `figure_specs.yaml`, `figure_log.md`, drafts y sections `*_05_final.tex`, `generated/`, `results_index.json`, `.build_state.json`) y `scripts/build_figures.py`. 13 archivos, 329 líneas.
+- **Impacto:** ninguno en el contenido (los cambios son los que había en disco); solo el mensaje del commit no describe lo que contiene. Siguen sin commitear `tools/topk_analysis.py`, `experiments/analysis/EXP-082/`, la figura `topk_recall.png` y un cambio posterior de `figure_specs.yaml`.
+- **Decisión del usuario (2026-11-08):** no reescribir la historia; queda documentado aquí. Para quien busque EXP-082 en git: está en `35fa6a4`.
+- **Prevención:** con varias sesiones abiertas, commitear con `git add <archivos>` explícitos, nunca `git commit -a`.
 
 ## Ideas pendientes (backlog)
 
