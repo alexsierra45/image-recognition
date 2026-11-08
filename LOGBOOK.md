@@ -1521,7 +1521,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   | `submissions/EXP-081_solo/` | 3 de EXP-081 | 93,3 % | 96,6 % | 98,1 % |
 
   Los dos: 2 365 anotaciones, las 13 clases presentes. Hechos con `tools/combine_submissions.py` (ids `EXP-081_mix` / `EXP-081_solo`, para no pisar `EXP-081_test_probs.npz`). Según DEC-020, no se analiza la distribución predicha.
-- **Cambio frente a la entrega 4** (contado a petición del usuario el 2026-11-08, después de fijar el envío; descriptivo, no decide nada, DEC-020): `EXP-081_mix` cambia la clase de 73 de las 2 365 imágenes del test (3,1 %), el 77 % de ellas entre vehículos (Truck, Small car, Bus, Dump truck) o barcos. `EXP-081_solo` cambia 158 (6,7 %) y EXP-079, 91 (3,8 %).
+- **Cambio frente a la entrega 4** (contado a petición del usuario el 2026-11-08, después de fijar el envío; descriptivo, no decide nada, DEC-020): `EXP-081_mix` cambia la clase de 73 de las 2 365 imágenes del test (3,1 %), el 70 % de ellas dentro de los vehículos (44: Truck, Small car, Bus, Dump truck) o dentro de los barcos (7). `EXP-081_solo` cambia 158 (6,7 %) y EXP-079, 91 (3,8 %).
 - **Conclusión:** los modelos entrenaron como se esperaba. El envío previsto antes de ver el test es `EXP-081_mix`. **Pendiente:** la nota del challenge (el usuario decide qué zip envía; un solo envío, DEC-020).
 
 ### EXP-082: Top-2 de la receta de la entrega 4 y cómo falla el modelo (para el informe de las entregas 3 y 4)
