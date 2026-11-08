@@ -2759,9 +2759,9 @@ El usuario aporta el enunciado de las cinco entregas: (1) ffNN: arquitectura, op
 - **[R80]** Bao, Dong, Piao, Wei (2022). *BEiT: BERT Pre-Training of Image Transformers*. ICLR. (LLRD en el fine-tuning de ViT)
 - **[R81]** Polyak, Juditsky (1992). *Acceleration of Stochastic Approximation by Averaging*. SIAM J. Control Optim. (promedio de pesos; la EMA es su versión exponencial, usada en DeiT [R82])
 - **[R82]** Touvron et al. (2021). *Training data-efficient image transformers & distillation through attention*. ICML. (DeiT: receta de ViT con MixUp/CutMix, label smoothing y EMA)
-
 - **[R83]** Li, Jamieson, DeSalvo, Rostamizadeh, Talwalkar (2018). *Hyperband: A Novel Bandit-Based Approach to Hyperparameter Optimization*. JMLR 18(185). (eliminatorias sucesivas: evaluar muchas configuraciones con poco presupuesto y dar más solo a las mejores)
 - **[R84]** Cawley, Talbot (2010). *On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation*. JMLR 11. (elegir con los mismos datos con los que se evalúa sesga la estimación al alza)
+
 ## Plantillas
 
 <details>
