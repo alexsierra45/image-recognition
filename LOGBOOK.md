@@ -112,7 +112,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-081 | 2026-11-07 | D5 | Receta de EXP-067 con las 18 746 imágenes etiquetadas, 3 semillas (IDEA-036) | EXP-067 | — (sin validación: todas las imágenes se usan para entrenar) | — | `experiments/ensembles/EXP-081_test_probs.npz`, `submissions/EXP-081_mix/`, `submissions/EXP-081_solo/` | ejecutado; **test: mix 86,64 % (envío previsto), solo 86,89 %** |
 | EXP-082 | 2026-11-07 | D4 (informe) | Top-k de la receta de la entrega 4 en 5 folds y cómo falla cuando la clase correcta es la 2.ª opción (análisis, sin GPU) | EXP-066 | top-1 0,854 · **top-2 0,949** [0,946; 0,952] · top-3 0,982 | 65 % de los errores tienen la clase correcta 2.ª (+9,5 pp); Truck 0,59 → 0,89 | `experiments/analysis/EXP-082/topk_EXP-066_dinov3_dp.json` | ejecutado |
 | EXP-083 | 2026-11-08 | D5 | Receta de EXP-067 + volteos aleatorios (grupo D4 completo), un factor (IDEA-039) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-083_dinov3_d4_f*` | enviado (trabajos 1370588..1370592) |
-| EXP-084 | 2026-11-08 | D5 | Cribado en los folds 1-2 de 5 variantes de un factor de la receta de EXP-067: label smoothing 0, drop path 0,1, lr 8e-5, LLRD 0,9 y cabeza CLS + media de parches (IDEA-040, IDEA-041) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-084_*`, `experiments/cv/screen_*` | enviado (trabajos 1370580..1370587) |
+| EXP-084 | 2026-11-08 | D5 | Cribado en los folds 1-2 de 5 variantes de un factor de la receta de EXP-067: label smoothing 0, drop path 0,1, lr 8e-5, LLRD 0,9 y cabeza CLS + media de parches (IDEA-040, IDEA-041) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-084_*`, `experiments/cv/screen_*` | enviado (trabajos 1370580..1370587, 1370889-90) |
 
 ---
 
@@ -1563,7 +1563,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Resultados:** pendiente.
 
 ### EXP-084: Cribado de 4 variantes de la receta de EXP-067 en 2 folds (IDEA-040)
-- **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067, folds 1 y 2 (mismas imágenes y semillas) · **Estado:** enviado (`sweep.py scr84_<variante>_f1/f2`; trabajos 1370580-81 `ls0`, 1370582-83 `dp01`, 1370584-85 `lr8e5`, 1370586-87 `llrd09`, L40S, 8 CPU, 16 GB, 3 h 30; commit `124e368`)
+- **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067, folds 1 y 2 (mismas imágenes y semillas) · **Estado:** enviado (`sweep.py scr84_<variante>_f1/f2`; trabajos 1370580-81 `ls0`, 1370582-83 `dp01`, 1370584-85 `lr8e5`, 1370586-87 `llrd09`, 1370889-90 `clsmean`, L40S, 8 CPU, 16 GB, 3 h 30; commit `124e368`)
 - **Motivación:** la receta de EXP-067 se copió de BEiT/MAE/DeiT [R80, R82] y nunca se ajustó a estos datos. Indicio de regularización excesiva: accuracy de entrenamiento 0,92 y mejor época casi siempre al final (23-30 de 30), en EXP-067 y en EXP-080. Probar cada variante en los 5 folds costaría ~15 h; un cribado en 2 folds (~6 h) descarta las que pierden claramente y reserva la confirmación para las prometedoras, la idea de las eliminatorias sucesivas de Hyperband [R83].
 - **Variantes (cada una cambia un solo factor frente a EXP-067):**
 
