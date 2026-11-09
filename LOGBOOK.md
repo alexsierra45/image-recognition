@@ -1583,7 +1583,14 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Variante añadida después de lanzar las 4 primeras (2026-11-09, a petición del usuario):** `clsmean`. Entra con la misma regla de promoción, fijada antes de que haya ningún resultado del cribado. Comprobado al construir el modelo en CPU: con `vit_pool` 'cls' el modelo tiene 303 142 925 parámetros, igual que EXP-067; con 'cls_mean', 13 312 más (cabeza 2 048 × 13).
 - **Límite del cribado:** en 2 folds (~7 500 imágenes) el IC pareado mide ±0,4-0,5 pp. Solo descarta lo que pierde claramente. Ejemplo de su ruido: EXP-067 frente a EXP-066 da −0,16 pp en los folds 1-2, pero +0,37 pp [+0,01; +0,71] en los 5.
 - **Coste:** 8 trabajos de ~3 h (4 variantes × 2 folds) + los folds 3-5 de las promovidas (~9 h cada una).
-- **Resultados:** pendiente.
+- **Resultados parciales** (`tools/cv_eval.py screen 1,2 EXP-067_dinov3_recipe …`; base EXP-067 en los folds 1-2: 0,8572):
+
+  | Variante | Trabajos | Accuracy folds 1-2 | Δ accuracy | IC 95 % pareado | por fold | Δ mean recall | Mejor época / train | ¿Pasa? |
+  |---|---|---|---|---|---|---|---|---|
+  | `ls0` | 1370580-81, COMPLETED, 3 h 05 | 0,8558 | −0,13 pp | [−0,41; +0,15] | −0,08 · −0,19 | −0,19 pp | 21 y 19 / 0,92 (EXP-067: 30 y 26 / 0,92) | **no** (< +0,2 pp) |
+  | `dp01`, `lr8e5`, `llrd09`, `clsmean` | en cola | pendiente | | | | | | |
+
+  - `ls0`: quitar el label smoothing no cambia la accuracy de entrenamiento (0,92), así que no era lo que la limitaba; la mejor época llega antes (19-21 en vez de 26-30).
 
 ## Registro de cambios (CHG)
 
