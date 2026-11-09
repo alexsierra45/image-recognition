@@ -98,6 +98,7 @@ DEFAULT_CFG = {
     # block), ema (EMA decay of the weights, validation with the EMA weights) and grad_accum; schedule 'warmup_cosine_step'
     # = per-step linear warmup of warmup_epochs, then cosine to 0 at the end of `epochs`
     'mix_prob': 1.0, 'cutmix_alpha': 1.0,
+    'vit_pool': 'cls',        # EXP-084: feature of a keras-hub ViT, 'cls' | 'cls_mean' (class token + mean of the patch tokens)
     'cutmix_share': 0.5,      # EXP-080: with 'mixup_cutmix', fraction of the mixed batches that use CutMix (0.5 = EXP-067;
                               # 0 = all MixUp, same random draws per batch)
     'input_res': None,        # EXP-068: the network sees the image bicubic-resized to this size inside the model (the data,
@@ -382,7 +383,7 @@ def build_model(cfg, data, n_classes=NUM_CLASSES):
         if cfg['input_res'] and cfg['input_res'] != r:   # EXP-068: bicubic upsampling on the GPU, clipped to the pixel range
             x = layers.Resizing(cfg['input_res'], cfg['input_res'], interpolation='bicubic')(x)
             x = layers.Lambda(lambda t: keras.ops.clip(t, 0.0, 255.0))(x)
-        x = architectures.hub(cfg['arch'], x, cfg['input_res'] or r, cfg['bn_mode'], cfg['drop_path'])
+        x = architectures.hub(cfg['arch'], x, cfg['input_res'] or r, cfg['bn_mode'], cfg['drop_path'], cfg['vit_pool'])
     else:
         x = architectures.known(cfg['arch'], x, r // cfg['pool'] if cfg['pool'] > 1 else r, cfg['weights'], cfg['bn_mode'])
     if cfg['head_dropout']:

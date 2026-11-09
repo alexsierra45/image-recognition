@@ -112,7 +112,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-081 | 2026-11-07 | D5 | Receta de EXP-067 con las 18 746 imágenes etiquetadas, 3 semillas (IDEA-036) | EXP-067 | — (sin validación: todas las imágenes se usan para entrenar) | — | `experiments/ensembles/EXP-081_test_probs.npz`, `submissions/EXP-081_mix/`, `submissions/EXP-081_solo/` | ejecutado; **test: mix 86,64 % (envío previsto), solo 86,89 %** |
 | EXP-082 | 2026-11-07 | D4 (informe) | Top-k de la receta de la entrega 4 en 5 folds y cómo falla cuando la clase correcta es la 2.ª opción (análisis, sin GPU) | EXP-066 | top-1 0,854 · **top-2 0,949** [0,946; 0,952] · top-3 0,982 | 65 % de los errores tienen la clase correcta 2.ª (+9,5 pp); Truck 0,59 → 0,89 | `experiments/analysis/EXP-082/topk_EXP-066_dinov3_dp.json` | ejecutado |
 | EXP-083 | 2026-11-08 | D5 | Receta de EXP-067 + volteos aleatorios (grupo D4 completo), un factor (IDEA-039) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-083_dinov3_d4_f*` | enviado (trabajos 1370588..1370592) |
-| EXP-084 | 2026-11-08 | D5 | Cribado en los folds 1-2 de 4 variantes de un factor de la receta de EXP-067: label smoothing 0, drop path 0,1, lr 8e-5, LLRD 0,9 (IDEA-040) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-084_*`, `experiments/cv/screen_*` | enviado (trabajos 1370580..1370587) |
+| EXP-084 | 2026-11-08 | D5 | Cribado en los folds 1-2 de 5 variantes de un factor de la receta de EXP-067: label smoothing 0, drop path 0,1, lr 8e-5, LLRD 0,9 y cabeza CLS + media de parches (IDEA-040, IDEA-041) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-084_*`, `experiments/cv/screen_*` | enviado (trabajos 1370580..1370587) |
 
 ---
 
@@ -1573,12 +1573,14 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   | `dp01` | stochastic depth | 0,2 | 0,1 | menos regularización [R76] |
   | `lr8e5` | lr pico | 5e-5 | 8e-5 | la lr suele ser el hiperparámetro más sensible del fine-tuning de ViT [R64] |
   | `llrd09` | LLRD por bloque | 0,85 | 0,9 | las capas bajas se mueven más (factor del bloque 0: 0,09 en vez de 0,024) |
+  | `clsmean` (añadida el 2026-11-09, IDEA-041) | entrada de la cabeza | token CLS (1 024) | CLS concatenado con la media de los 196 tokens de parche, sin los 4 de registro (2 048) | es la entrada de la evaluación lineal de DINOv2/DINOv3 (Oquab et al. 2024; Siméoni et al. 2025 [R75]); MAE y BEiT hacen el fine-tuning con la media de los parches [R80]. La media resume todo el recorte; el CLS, lo más discriminativo. Con fine-tuning completo se espera poco (0 a +0,3 pp): los últimos bloques ya actúan como cabeza |
 
 - **Regla de promoción (fijada antes de lanzar):**
   1. Se compara cada variante con EXP-067 en las imágenes de los folds 1 y 2 (`tools/cv_eval.py screen 1,2 …`).
   2. Pasan a los 5 folds (se lanzan sus folds 3-5) las variantes con Δ accuracy ≥ +0,2 pp, como mucho las 2 mejores; empates por mean recall. Si ninguna llega, ninguna pasa.
   3. La decisión final es la regla de DEC-023 sobre los 5 folds. Como los folds 1-2 sirvieron para elegir, se informa también de la diferencia en los folds 3-5 por separado, la única libre de ese sesgo de selección [R84].
   4. Si ganan dos variantes, combinarlas es otro experimento (no se supone que las ganancias se sumen).
+- **Variante añadida después de lanzar las 4 primeras (2026-11-09, a petición del usuario):** `clsmean`. Entra con la misma regla de promoción, fijada antes de que haya ningún resultado del cribado. Comprobado al construir el modelo en CPU: con `vit_pool` 'cls' el modelo tiene 303 142 925 parámetros, igual que EXP-067; con 'cls_mean', 13 312 más (cabeza 2 048 × 13).
 - **Límite del cribado:** en 2 folds (~7 500 imágenes) el IC pareado mide ±0,4-0,5 pp. Solo descarta lo que pierde claramente. Ejemplo de su ruido: EXP-067 frente a EXP-066 da −0,16 pp en los folds 1-2, pero +0,37 pp [+0,01; +0,71] en los 5.
 - **Coste:** 8 trabajos de ~3 h (4 variantes × 2 folds) + los folds 3-5 de las promovidas (~9 h cada una).
 - **Resultados:** pendiente.
@@ -2172,6 +2174,11 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
 - **Por qué:** IDEA-039 e IDEA-040, aprobadas por el usuario el 2026-11-08.
 - **Efecto en runs anteriores:** ninguno.
 
+### CHG-053: Opción `vit_pool` para la entrada de la cabeza de los ViT (2026-11-09)
+- **Qué:** `architectures.hub(..., pool)` y la clave `vit_pool` de `DEFAULT_CFG` ('cls' por defecto, el comportamiento anterior; 'cls_mean': token CLS concatenado con la media de los tokens de parche, sin los de registro, que se leen de `num_register_tokens` del backbone de keras-hub). `sweep.py`: variante `clsmean` en `SCREEN84` (EXP-084).
+- **Comprobación:** construido en CPU sin entrenar: con 'cls', mismo número de parámetros que EXP-067 (303 142 925); con 'cls_mean', cabeza de 2 048 × 13. Los trabajos de EXP-083/084 que ya estaban en cola usan el valor por defecto, sin cambios. Las configuraciones guardadas sin esta clave se reconstruyen con 'cls'.
+- **Por qué:** IDEA-041.
+
 ## Incidencias (ISS)
 
 ### ISS-001: El ReLU tras `Flatten` no hace nada · resuelta (→ CHG-008)
@@ -2496,6 +2503,9 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 
 ### IDEA-040: Ajustar los hiperparámetros de la receta de EXP-067 por eliminatorias · en prueba → EXP-084
 - **Qué / por qué:** ver EXP-084. Cribado en 2 folds y confirmación en 5 de las variantes prometedoras. Riesgo explícito: con muchas pruebas sobre los mismos folds alguna puede ganar por azar; por eso hay una regla fijada de antemano y se informa de los folds 3-5 por separado.
+
+### IDEA-041: Cabeza sobre el token CLS + la media de los parches, entrenada con fine-tuning completo · en prueba → EXP-084 (`clsmean`)
+- **Qué / por qué:** ver EXP-084. Distinta de IDEA-031 (descartada): aquella reentrenaba solo la cabeza sobre el modelo ya ajustado y congelado; aquí la cabeza nueva se entrena desde el principio junto con todo el modelo.
 
 ### DEC-001: La raíz del proyecto es `image_recognition/` (2026-10-02)
 Aquí están el repositorio git, `CLAUDE.md`, la bitácora y la documentación. No se usa material de la carpeta padre: la documentación necesaria se añade a `references/`.

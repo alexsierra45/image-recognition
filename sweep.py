@@ -1206,6 +1206,7 @@ SCREEN84 = {
     'dp01': dict(drop_path=0.1),                 # idem
     'lr8e5': dict(optimizer={'lr': 8e-5}),       # higher peak lr (EXP-067 copied 5e-5 from BEiT/MAE, never tuned here)
     'llrd09': dict(optimizer={'llrd': 0.9}),     # lower layers move more (0.9^23 = 0.09 instead of 0.024)
+    'clsmean': dict(vit_pool='cls_mean'),        # head on [class token, mean of patch tokens] (added 2026-11-09)
 }
 
 

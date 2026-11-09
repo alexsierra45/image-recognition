@@ -177,9 +177,11 @@ for _cls in (DINOV2DropPath, DINOV3DropPath):   # the layers only exist when dro
     _cls.build, _cls.call = _drop_path_build, _drop_path_call
 
 
-def hub(name, x, res, bn_mode='train', drop_path=0.0):
+def hub(name, x, res, bn_mode='train', drop_path=0.0, pool='cls'):
     """keras-hub Vision Transformer with its pre-trained weights; the feature is the class token of the last layer.
-    drop_path > 0: stochastic depth, passed to the backbone config (DINOv2 / DINOv3 grow it linearly with depth)."""
+    drop_path > 0: stochastic depth, passed to the backbone config (DINOv2 / DINOv3 grow it linearly with depth).
+    pool 'cls_mean' (EXP-084): the class token concatenated with the mean of the patch tokens (register tokens excluded),
+    as in the DINOv2 / DINOv3 linear evaluations; 'cls' (default) is the class token alone."""
     spec = HUB[name]
     path = preset_path(spec['preset'])
     with open(os.path.join(path, 'image_converter.json')) as ifs:
@@ -188,7 +190,12 @@ def hub(name, x, res, bn_mode='train', drop_path=0.0):
     extra = {'drop_path_rate': drop_path} if drop_path else {}
     base = getattr(keras_hub.models, spec['cls']).from_preset(path, image_shape=(res, res, 3), **extra)
     tokens = _call_backbone(base, x, bn_mode)
-    return ops.take(tokens, 0, axis=1)
+    cls = ops.take(tokens, 0, axis=1)
+    if pool == 'cls':
+        return cls
+    assert pool == 'cls_mean', pool
+    first_patch = 1 + int(getattr(base, 'num_register_tokens', 0))
+    return ops.concatenate([cls, ops.mean(tokens[:, first_patch:, :], axis=1)], axis=-1)
 
 
 def backbone_of(model):
