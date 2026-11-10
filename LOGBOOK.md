@@ -1609,6 +1609,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - `dp01` sube la accuracy de entrenamiento (0,95-0,97 frente a 0,92) sin mejorar la validación: menos regularización no ayuda por sí sola. `ls0` no cambia la de entrenamiento. La regularización excesiva no era el problema; lo que parece limitar es cuánto se mueve el backbone.
   - `clsmean` empata: con fine-tuning completo, la entrada de la cabeza no importa (lo esperado).
 - **Siguiente paso (regla de promoción):** folds 3-5 de `lr8e5` y `llrd09` (6 trabajos, ~18 h de GPU), y la decisión con la regla de DEC-023 sobre los 5 folds, informando aparte de los folds 3-5.
+- **Folds 3-5 enviados (2026-11-10, autorizado por el usuario):** `lr8e5` trabajos 1372481..1372483, `llrd09` 1372484..1372486; cualquier GPU sin V100 (`--gres=gpu:1 --exclude=r2n[5-6]`), 8 CPU, 16 GB, 3 h 30.
 
 ## Registro de cambios (CHG)
 
