@@ -111,7 +111,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-080 | 2026-11-06 | D5 | Receta de EXP-067 con MixUp en lugar de CutMix (`cutmix_share` 0), un factor (IDEA-038) | EXP-067 | OOF 0,857 [0,852; 0,862] / 0,872 / 0,580 | −0,08 pp [−0,32; +0,17], no concluyente; mean recall −0,31 pp [−0,61; −0,04] | `experiments/oof/EXP-080_dinov3_nocutmix_f*`, `experiments/cv/EXP-080_dinov3_nocutmix*` | ejecutado (refutada: se mantiene EXP-067) |
 | EXP-081 | 2026-11-07 | D5 | Receta de EXP-067 con las 18 746 imágenes etiquetadas, 3 semillas (IDEA-036) | EXP-067 | — (sin validación: todas las imágenes se usan para entrenar) | — | `experiments/ensembles/EXP-081_test_probs.npz`, `submissions/EXP-081_mix/`, `submissions/EXP-081_solo/` | ejecutado; **test: mix 86,64 % (envío previsto), solo 86,89 %** |
 | EXP-082 | 2026-11-07 | D4 (informe) | Top-k de la receta de la entrega 4 en 5 folds y cómo falla cuando la clase correcta es la 2.ª opción (análisis, sin GPU) | EXP-066 | top-1 0,854 · **top-2 0,949** [0,946; 0,952] · top-3 0,982 | 65 % de los errores tienen la clase correcta 2.ª (+9,5 pp); Truck 0,59 → 0,89 | `experiments/analysis/EXP-082/topk_EXP-066_dinov3_dp.json` | ejecutado |
-| EXP-083 | 2026-11-08 | D5 | Receta de EXP-067 + volteos aleatorios (grupo D4 completo), un factor (IDEA-039) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-083_dinov3_d4_f*` | enviado (trabajos 1370588..1370592) |
+| EXP-083 | 2026-11-08 | D5 | Receta de EXP-067 + volteos aleatorios (grupo D4 completo), un factor (IDEA-039) | EXP-067 | OOF 0,8575 [0,852; 0,862] / 0,876 / 0,577 | −0,01 pp [−0,25; +0,23], 1/5 folds: no concluyente | `experiments/oof/EXP-083_dinov3_d4_f*`, `experiments/cv/EXP-083_dinov3_d4*` | ejecutado (refutada: se mantiene EXP-067) |
 | EXP-084 | 2026-11-08 | D5 | Cribado en los folds 1-2 de 5 variantes de un factor de la receta de EXP-067: label smoothing 0, drop path 0,1, lr 8e-5, LLRD 0,9 y cabeza CLS + media de parches (IDEA-040, IDEA-041) | EXP-067 | pendiente | pendiente | `experiments/oof/EXP-084_*`, `experiments/cv/screen_*` | enviado (trabajos 1370580..1370587, 1370889-90) |
 
 ---
@@ -1560,7 +1560,17 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Cambio (un factor):** `augment` = rotaciones de 90° + volteos horizontal y vertical aleatorios + desplazamientos de 7 px (antes, sin volteos). El resto, receta de EXP-067.
 - **Coste:** 5 trabajos de ~3 h (L40S).
 - **Éxito (DEC-023):** accuracy OOF que mejora con IC pareado que excluye el 0 o ≥ 4/5 folds que mejoran.
-- **Resultados:** pendiente.
+- **Ejecución:** trabajos 1370588..1370592, COMPLETED con exit 0, 2 h 48 – 2 h 50 (A100, r2n3 y r2n4), sin errores en los logs.
+- **Resultados** (`tools/cv_eval.py summary` y `compare EXP-067_dinov3_recipe EXP-083_dinov3_d4`):
+
+  | | OOF EXP-083 | IC 95 % | por fold (1 → 5) | Δ frente a EXP-067 | IC 95 % pareado | folds que mejoran |
+  |---|---|---|---|---|---|---|
+  | Accuracy | 0,8575 | [0,8523; 0,8623] | 0,855 · 0,857 · 0,853 · 0,861 · 0,862 | −0,01 pp | [−0,25; +0,23] | 1/5 |
+  | Mean recall | 0,8757 | [0,8702; 0,8811] | | +0,03 pp | [−0,23; +0,29] | 1/5 |
+  | Min recall (Truck) | 0,5774 | [0,556; 0,600] | | −0,72 pp | [−1,90; +0,46] | 1/5 |
+
+  Recall por clase igual que EXP-067 (Truck 0,58); predicciones iguales en el 96,4 % de las imágenes.
+- **Conclusión:** **no concluyente: se mantiene EXP-067.** Los volteos no añaden nada a las rotaciones, como en la ffNN (EXP-015). La razón más probable: con rotaciones de 90° y desplazamientos, el modelo ya es casi invariante a la orientación, y la lateralidad (espejo) de un vehículo visto desde arriba apenas aporta información.
 
 ### EXP-084: Cribado de 4 variantes de la receta de EXP-067 en 2 folds (IDEA-040)
 - **Fecha:** 2026-11-08 · **Etapa:** entrega 5 (mejora de la receta) · **Base:** EXP-067, folds 1 y 2 (mismas imágenes y semillas) · **Estado:** enviado (`sweep.py scr84_<variante>_f1/f2`; trabajos 1370580-81 `ls0`, 1370582-83 `dp01`, 1370584-85 `lr8e5`, 1370586-87 `llrd09`, 1370889-90 `clsmean`, L40S, 8 CPU, 16 GB, 3 h 30; commit `124e368`) **2026-11-09, con la aprobación del usuario:** los trabajos aún en cola pasan de pedir una L40S a pedir cualquier GPU (`scontrol update Gres=gpu:1`), excluyendo los nodos V100 r2n[5-6] (menos memoria y más lentas: riesgo de quedarse sin memoria o de superar las 3 h 30). EXP-067 ya mezcló L40S y A100, así que el tipo de GPU no es un factor del experimento.
@@ -1583,14 +1593,22 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Variante añadida después de lanzar las 4 primeras (2026-11-09, a petición del usuario):** `clsmean`. Entra con la misma regla de promoción, fijada antes de que haya ningún resultado del cribado. Comprobado al construir el modelo en CPU: con `vit_pool` 'cls' el modelo tiene 303 142 925 parámetros, igual que EXP-067; con 'cls_mean', 13 312 más (cabeza 2 048 × 13).
 - **Límite del cribado:** en 2 folds (~7 500 imágenes) el IC pareado mide ±0,4-0,5 pp. Solo descarta lo que pierde claramente. Ejemplo de su ruido: EXP-067 frente a EXP-066 da −0,16 pp en los folds 1-2, pero +0,37 pp [+0,01; +0,71] en los 5.
 - **Coste:** 8 trabajos de ~3 h (4 variantes × 2 folds) + los folds 3-5 de las promovidas (~9 h cada una).
-- **Resultados parciales** (`tools/cv_eval.py screen 1,2 EXP-067_dinov3_recipe …`; base EXP-067 en los folds 1-2: 0,8572):
+- **Resultados del cribado** (`tools/cv_eval.py screen 1,2 EXP-067_dinov3_recipe …`, `experiments/cv/screen_EXP-067_dinov3_recipe_folds12.json`; base EXP-067 en los folds 1-2: 0,8572, 7 499 imágenes). Todos los trabajos COMPLETED con exit 0, sin errores en los logs; los de después del 2026-11-09 corrieron sobre todo en A100 (2 h 48 – 3 h 07).
 
-  | Variante | Trabajos | Accuracy folds 1-2 | Δ accuracy | IC 95 % pareado | por fold | Δ mean recall | Mejor época / train | ¿Pasa? |
+  | Variante | Accuracy folds 1-2 | Δ accuracy | IC 95 % pareado | por fold | Δ mean recall | Δ min recall | Mejor época / train | ¿Pasa? |
   |---|---|---|---|---|---|---|---|---|
-  | `ls0` | 1370580-81, COMPLETED, 3 h 05 | 0,8558 | −0,13 pp | [−0,41; +0,15] | −0,08 · −0,19 | −0,19 pp | 21 y 19 / 0,92 (EXP-067: 30 y 26 / 0,92) | **no** (< +0,2 pp) |
-  | `dp01`, `lr8e5`, `llrd09`, `clsmean` | en cola | pendiente | | | | | | |
+  | `lr8e5` | 0,8606 | **+0,35 pp** | [−0,01; +0,69] | +0,32 · +0,37 | +0,38 pp | +1,0 pp | 28 y 21 / 0,95 y 0,94 | **sí** |
+  | `llrd09` | 0,8592 | **+0,20 pp** (+0,2000: 15 imágenes netas) | [−0,13; +0,57] | +0,24 · +0,16 | +0,19 pp | −1,1 pp | 15 y 23 / 0,91 y 0,93 | **sí** (justo en el umbral) |
+  | `clsmean` | 0,8578 | +0,07 pp | [−0,21; +0,36] | −0,03 · +0,16 | +0,24 pp | 0 | 26 y 25 / 0,92 | no |
+  | `dp01` | 0,8577 | +0,05 pp | [−0,35; +0,48] | +0,13 · −0,03 | +0,10 pp | +0,6 pp | 24 y 17 / 0,97 y 0,95 | no |
+  | `ls0` | 0,8558 | −0,13 pp | [−0,41; +0,15] | −0,08 · −0,19 | −0,19 pp | 0 | 21 y 19 / 0,92 | no |
 
-  - `ls0`: quitar el label smoothing no cambia la accuracy de entrenamiento (0,92), así que no era lo que la limitaba; la mejor época llega antes (19-21 en vez de 26-30).
+  (EXP-083, volteos, en los mismos folds 1-2: −0,12 pp; su evaluación es con los 5 folds, arriba.)
+- **Lectura:**
+  - **Pasan `lr8e5` y `llrd09`**, las dos variantes que dan más movimiento a la red (lr pico más alta; capas bajas menos frenadas). Las dos mejoran en ambos folds. `llrd09` pasa exactamente en el umbral de +0,2 pp.
+  - `dp01` sube la accuracy de entrenamiento (0,95-0,97 frente a 0,92) sin mejorar la validación: menos regularización no ayuda por sí sola. `ls0` no cambia la de entrenamiento. La regularización excesiva no era el problema; lo que parece limitar es cuánto se mueve el backbone.
+  - `clsmean` empata: con fine-tuning completo, la entrada de la cabeza no importa (lo esperado).
+- **Siguiente paso (regla de promoción):** folds 3-5 de `lr8e5` y `llrd09` (6 trabajos, ~18 h de GPU), y la decisión con la regla de DEC-023 sobre los 5 folds, informando aparte de los folds 3-5.
 
 ## Registro de cambios (CHG)
 
@@ -2505,13 +2523,13 @@ Prioridad = impacto esperado / coste. Al probar una idea se crea su EXP y la ide
 ### IDEA-038: Sustituir CutMix por MixUp en la receta de EXP-067 · probada → EXP-080 (refutada: −0,08 pp, Truck sin cambios)
 - **Qué / por qué:** ver EXP-080. Ataca el error de los vehículos: CutMix puede tapar el objeto pequeño centrado sin quitarle su parte de la etiqueta.
 
-### IDEA-039: Volteos además de las rotaciones (grupo D4 completo) en la receta del ViT · en prueba → EXP-083
+### IDEA-039: Volteos además de las rotaciones (grupo D4 completo) en la receta del ViT · probada → EXP-083 (no concluyente: −0,01 pp)
 - **Qué / por qué:** ver EXP-083. Barata y con fundamento: las 8 vistas D4 de una foto aérea son igual de válidas.
 
 ### IDEA-040: Ajustar los hiperparámetros de la receta de EXP-067 por eliminatorias · en prueba → EXP-084
 - **Qué / por qué:** ver EXP-084. Cribado en 2 folds y confirmación en 5 de las variantes prometedoras. Riesgo explícito: con muchas pruebas sobre los mismos folds alguna puede ganar por azar; por eso hay una regla fijada de antemano y se informa de los folds 3-5 por separado.
 
-### IDEA-041: Cabeza sobre el token CLS + la media de los parches, entrenada con fine-tuning completo · en prueba → EXP-084 (`clsmean`)
+### IDEA-041: Cabeza sobre el token CLS + la media de los parches, entrenada con fine-tuning completo · probada → EXP-084 (`clsmean`: +0,07 pp en el cribado, no pasa)
 - **Qué / por qué:** ver EXP-084. Distinta de IDEA-031 (descartada): aquella reentrenaba solo la cabeza sobre el modelo ya ajustado y congelado; aquí la cabeza nueva se entrena desde el principio junto con todo el modelo.
 
 ### DEC-001: La raíz del proyecto es `image_recognition/` (2026-10-02)
