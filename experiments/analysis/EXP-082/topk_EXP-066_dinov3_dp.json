@@ -1,0 +1,193 @@
+{
+ "model": "EXP-066_dinov3_dp",
+ "n": 18746,
+ "overall": {
+  "top1": 0.853888829616985,
+  "top1_ci": [
+   0.8489277712578683,
+   0.8590099221167182
+  ],
+  "top2": 0.9492691774245172,
+  "top2_ci": [
+   0.9461751840392617,
+   0.9523098260962338
+  ],
+  "top3": 0.9817027632561613,
+  "top3_ci": [
+   0.9797810199509228,
+   0.9836231729435613
+  ],
+  "top2_per_fold": [
+   0.948,
+   0.9487863430248066,
+   0.9461189650573486,
+   0.952253934382502,
+   0.9511869831955188
+  ]
+ },
+ "per_class": {
+  "Cargo plane": {
+   "n": 635,
+   "top1": 0.9968503937007874,
+   "top2": 0.9984251968503937,
+   "errors": 2,
+   "true_second_share": 0.5
+  },
+  "Small car": {
+   "n": 3324,
+   "top1": 0.911251504211793,
+   "top2": 0.9554753309265944,
+   "errors": 295,
+   "true_second_share": 0.49830508474576274
+  },
+  "Bus": {
+   "n": 1768,
+   "top1": 0.7217194570135747,
+   "top2": 0.8998868778280543,
+   "errors": 492,
+   "true_second_share": 0.6402439024390244
+  },
+  "Truck": {
+   "n": 2210,
+   "top1": 0.5945701357466063,
+   "top2": 0.8927601809954752,
+   "errors": 896,
+   "true_second_share": 0.7354910714285714
+  },
+  "Motorboat": {
+   "n": 1069,
+   "top1": 0.9130028063610851,
+   "top2": 0.9747427502338635,
+   "errors": 93,
+   "true_second_share": 0.7096774193548387
+  },
+  "Fishing vessel": {
+   "n": 706,
+   "top1": 0.8371104815864022,
+   "top2": 0.9759206798866855,
+   "errors": 115,
+   "true_second_share": 0.8521739130434782
+  },
+  "Dump truck": {
+   "n": 1236,
+   "top1": 0.7378640776699029,
+   "top2": 0.9093851132686084,
+   "errors": 324,
+   "true_second_share": 0.654320987654321
+  },
+  "Excavator": {
+   "n": 789,
+   "top1": 0.9632446134347274,
+   "top2": 0.9759188846641318,
+   "errors": 29,
+   "true_second_share": 0.3448275862068966
+  },
+  "Building": {
+   "n": 3594,
+   "top1": 0.9443516972732332,
+   "top2": 0.9760712298274903,
+   "errors": 200,
+   "true_second_share": 0.57
+  },
+  "Helipad": {
+   "n": 111,
+   "top1": 0.954954954954955,
+   "top2": 0.972972972972973,
+   "errors": 5,
+   "true_second_share": 0.4
+  },
+  "Storage tank": {
+   "n": 1469,
+   "top1": 0.9591558883594282,
+   "top2": 0.9823008849557522,
+   "errors": 60,
+   "true_second_share": 0.5666666666666667
+  },
+  "Shipping container": {
+   "n": 1523,
+   "top1": 0.8588312541037426,
+   "top2": 0.942875902823375,
+   "errors": 215,
+   "true_second_share": 0.5953488372093023
+  },
+  "Pylon": {
+   "n": 312,
+   "top1": 0.9583333333333334,
+   "top2": 0.9647435897435898,
+   "errors": 13,
+   "true_second_share": 0.15384615384615385
+  }
+ },
+ "errors": {
+  "n": 2739,
+  "true_second": 1788,
+  "true_second_share": 0.6527929901423878,
+  "top2_gain_pp": 9.538034780753227,
+  "median_p1_errors": 0.799652636051178,
+  "median_p1_hits": 0.9983201622962952,
+  "median_margin_true_second": 0.650233544409275,
+  "median_margin_hits": 0.9970528720878065
+ },
+ "pairs": [
+  {
+   "annotation": "Truck",
+   "prediction": "Dump truck",
+   "n": 226,
+   "share_of_true_second": 0.12639821029082773
+  },
+  {
+   "annotation": "Dump truck",
+   "prediction": "Truck",
+   "n": 201,
+   "share_of_true_second": 0.11241610738255034
+  },
+  {
+   "annotation": "Truck",
+   "prediction": "Bus",
+   "n": 195,
+   "share_of_true_second": 0.10906040268456375
+  },
+  {
+   "annotation": "Truck",
+   "prediction": "Small car",
+   "n": 175,
+   "share_of_true_second": 0.09787472035794184
+  },
+  {
+   "annotation": "Bus",
+   "prediction": "Truck",
+   "n": 148,
+   "share_of_true_second": 0.08277404921700224
+  },
+  {
+   "annotation": "Bus",
+   "prediction": "Small car",
+   "n": 109,
+   "share_of_true_second": 0.06096196868008948
+  },
+  {
+   "annotation": "Fishing vessel",
+   "prediction": "Motorboat",
+   "n": 89,
+   "share_of_true_second": 0.049776286353467564
+  },
+  {
+   "annotation": "Small car",
+   "prediction": "Truck",
+   "n": 76,
+   "share_of_true_second": 0.042505592841163314
+  },
+  {
+   "annotation": "Motorboat",
+   "prediction": "Fishing vessel",
+   "n": 52,
+   "share_of_true_second": 0.029082774049217
+  },
+  {
+   "annotation": "Small car",
+   "prediction": "Bus",
+   "n": 52,
+   "share_of_true_second": 0.029082774049217
+  }
+ ]
+}
