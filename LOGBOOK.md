@@ -20,7 +20,7 @@ Bitácora viva del notebook [xview_recognition.ipynb](xview_recognition.ipynb) (
 | Etapa del curso | **Entrega 4: transfer learning** (DEC-022: espectro de transferencia, una semilla para explorar). Entrega 3 cerrada (etiqueta `delivery-03`: notebook EXP-046 + `prediction.zip` de EXP-051, test 81,65 %). Las entregas 3 y 4 comparten un solo informe y unas solas slides, que se entregan con la 4 (DEC-021). Entregas 1 y 2 cerradas |
 | Entorno | **Magerit** (CHG-029): `.venv` con Python 3.13.5 y TF 2.21; runs por SLURM en `standard-gpu` (`slurm/run.sbatch`); GPU verificada (A100, trabajo 1344317). Antes, WSL2 con una RTX 4050 (CHG-006). Caché `uint8` (en SCRATCH) y barridos con `sweep.py` (CHG-007) |
 | Mejor experimento | Con criterio de accuracy (DEC-019), a 112 px empatan dentro del ruido VGG16-BN (**EXP-045**, 0,805), InceptionV3 (0,803), ResNet50 (0,800) y la **CNN propia a 112 px (EXP-043, 0,799 ± 0,002, con 5 veces menos parámetros)**. CNN propia a 32 px: EXP-042_shift2 (0,790). Receta común: sin tratamiento del desbalance, rotaciones + desplazamientos, monitor `val_accuracy`. Mejor ffNN: EXP-018 (etiqueta `ffnn-full-plan`) |
-| Entrega 2 (DEC-009) | Regularización; modelo `EXP-021_final` (BN + rotaciones de 90°): 0,643 ± 0,011 / 0,646 ± 0,015. **`ffNN_example.ipynb` entrena ahora este modelo** (CHG-019, run idéntico a la semilla 1). Documentos ampliados al nivel de la entrega 1 (CHG-020): paquete listo para Overleaf |
+| Entrega 2 (DEC-009) | Regularización; modelo `EXP-021_final` (BN + rotaciones de 90°): 0,643 ± 0,011 / 0,646 ± 0,015; test 55,26 % (entrega 1: 53,23 %, EXP-010). **`ffNN_example.ipynb` entrena ahora este modelo** (CHG-019, run idéntico a la semilla 1). Documentos ampliados al nivel de la entrega 1 (CHG-020): paquete listo para Overleaf |
 | Entrega 1 (DEC-008) | Fases 0-5; modelo `EXP-010_bs256_sqrt_60ep` (0,616 ± 0,006 / 0,578 ± 0,007), el que entrenaba `ffNN_example.ipynb` hasta CHG-019 (versión en el commit `d557b09`). Documentos ampliados con las ediciones del usuario y la fase 4 (LeakyReLU) con figura (CHG-018) |
 | Mejor val accuracy / mean recall | **0,825 / 0,835: ensemble de 12 modelos de 112 px con TTA (EXP-048).** Modelo único: CNN propia + TTA, 0,808 (EXP-046); VGG16-BN sin TTA, 0,805 ± 0,003 (EXP-045). **Test del challenge: 85,20 % con la entrega 4 (EXP-065, 3 DINOv3-L reentrenados con train + validación); 81,65 % con la entrega 3 (EXP-051, ensemble de EXP-048 reentrenado con train + validación)**; 81,18 % con EXP-048 (antes, 78,65 % con CNN + TTA; el primero tiene 82,16 %). Mejor ffNN: EXP-018, 0,635 / 0,651. Split estratificado, no comparable con EXP-000 |
 | Referencia | EXP-001 (baseline con el split nuevo): 0,389 / 0,282 · clase mayoritaria: 19,2 % de accuracy · azar: 7,7 % de mean recall |
@@ -43,7 +43,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | EXP-007 | 2026-10-03 | 4 | Activación de las capas ocultas | EXP-006_h256-256-256-256 | 0,635 | 0,591 | `EXP-007_leaky0.3` | ejecutado |
 | EXP-008 | 2026-10-03 | 5.1 | Learning rate (Adam y SGD con momentum), runs de ≤ 20 épocas | EXP-007_leaky0.3 | 0,609 | 0,582 | `EXP-008_sgdm_lr1e-2` | ejecutado |
 | EXP-009 | 2026-10-03 | 5.2 | Momentum, β de Adam, RMSprop (≤ 20 épocas); ruido entre 3 semillas | EXP-008 | 0,608 ± 0,019 | 0,571 ± 0,009 | `EXP-009_adam_b1_0.95*` | ejecutado |
-| EXP-010 | 2026-10-03 | 5.3 | Tamaño de batch con lr reescalada; batch 256 con 60 épocas, 3 semillas | EXP-009_adam_b1_0.95 | 0,616 ± 0,006 | 0,578 ± 0,007 | `EXP-010_bs256_sqrt_60ep*` | ejecutado |
+| EXP-010 | 2026-10-03 | 5.3 | Tamaño de batch con lr reescalada; batch 256 con 60 épocas, 3 semillas | EXP-009_adam_b1_0.95 | 0,616 ± 0,006 | 0,578 ± 0,007 | `EXP-010_bs256_sqrt_60ep*` | ejecutado (entrega 1: test 53,23 %) |
 | EXP-011 | 2026-10-03 | 5.4 | Schedule de la lr (3 semillas en los finalistas) | EXP-010_bs256_sqrt_60ep | — | sin mejora | `EXP-011_*` | ejecutado |
 | EXP-012 | 2026-10-03 | 5.5 | Clipnorm, AMSGrad, AdamW (3 semillas) | EXP-010_bs256_sqrt_60ep | — | sin mejora | `EXP-012_*` | ejecutado |
 | EXP-013 | 2026-10-03 | 6 | Regularización: dropout, L2, BatchNorm (3 semillas); gana BN con lr ×3 | EXP-010_bs256_sqrt_60ep | 0,612 ± 0,005 | 0,590 ± 0,009 | `EXP-013_bn_before_lr3x*` | ejecutado |
@@ -54,7 +54,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 | **EXP-018** | 2026-10-03 | 9 | **Modelo final** (ReLU, entrenamiento más largo) | EXP-017_relu | **0,635 ± 0,003** | **0,651 ± 0,009** | `EXP-018_final*`, `EXP-018_20261003-142325` | ejecutado |
 | EXP-019 | 2026-10-03 | E2 | Augmentation sobre BN sin pesos de clase (3 semillas) | EXP-013_bn_before_lr3x | 0,632 ± 0,005 | 0,617 ± 0,015 | `EXP-019_rot90*` | ejecutado |
 | EXP-020 | 2026-10-03 | E2 | Dropout, L2 y ablación de BN sobre BN + rotaciones (3 semillas) | EXP-019_rot90 | — | sin mejora | `EXP-020_*` | ejecutado |
-| **EXP-021** | 2026-10-03 | E2 | **Modelo de la entrega 2**: BN + rotaciones, entrenamiento más largo | EXP-019_rot90 | **0,643 ± 0,011** | **0,646 ± 0,015** | `EXP-021_final*` | ejecutado |
+| **EXP-021** | 2026-10-03 | E2 | **Modelo de la entrega 2**: BN + rotaciones, entrenamiento más largo | EXP-019_rot90 | **0,643 ± 0,011** | **0,646 ± 0,015** | `EXP-021_final*` | ejecutado (test 55,26 %) |
 | EXP-022 | 2026-10-15 | E2 | Label smoothing ε ∈ {0,05; 0,1; 0,2} (3 semillas) | EXP-021_final | 0,641 ± 0,003 | 0,617 ± 0,006 | `EXP-022_ls0.1*` | ejecutado (descartado) |
 | EXP-023 | 2026-10-15 | E2 | Promedio de las probabilidades de las 3 semillas (sin entrenar) | EXP-021_final | 0,651 | 0,652 | `ensembles/EXP-023_ens_EXP-021` | ejecutado (no concluyente) |
 | EXP-024 | 2026-10-16 | E2 | Capacidad × regularización: anchura {256, 512, 1024} × {nada, Dropout 0,2/0,5, L2 1e-4} (DEC-013) | EXP-021_final | 0,643 ± 0,006 | 0,645 ± 0,003 (mejor celda: 512 + L2) | `EXP-024_*` | ejecutado (se mantiene 4 × 256) |
@@ -354,6 +354,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
   - **El coste cae drásticamente:** 10,6 s por época con batch 16 frente a 0,7 s con 256 (×15; con batch 16 manda la sobrecarga por paso de la GPU, CHG-007), y val acc 0,58 se alcanza en 14 s en lugar de 159 s.
   - **Se elige batch 256 con lr = 1,2e-3** (regla de la raíz). Como un run baja de 1 min, se abandona el presupuesto corto de exploración: **vuelta a 60 épocas con EarlyStopping 10, y 3 semillas en cada decisión** a partir de la 5.4.
 - **Siguiente paso:** fase 5.4, el schedule de la lr (EXP-011).
+- **Nota del challenge de la entrega 1** (dato del usuario, 2026-12-29; `prediction.json` del notebook de la entrega 1, run `EXP-010_20261003-160510`, val acc 0,609): **accuracy 53,23 %**, precision 48,07 %, recall 46,58 %. Queda unos 8 pp por debajo de la validación (0,616 ± 0,006 con 3 semillas; 0,609 el run del notebook). Sin las etiquetas del test no se puede diagnosticar (DEC-020). Se usa en el informe final (`../image-detection`, DEC-014).
 
 ### EXP-011: Schedule de la learning rate (fase 5.4)
 - **Fecha:** 2026-10-03 · **Etapa:** ffNN · **Base:** `EXP-010_bs256_sqrt_60ep` (ReduceLROnPlateau, lr = 1,2e-3, 60 épocas) · **Estado:** ejecutado
@@ -577,6 +578,7 @@ Las métricas de cada variante están en [experiments/experiments.csv](experimen
 - **Conclusión:** a diferencia de EXP-018, **entrenar más sí ayuda aquí** (+2,9 pp sobre `EXP-019_rot90`, con las mejores épocas entre la 55 y la 82): con augmentation la validación sigue subiendo más tarde. Frente al modelo de la entrega 1 (`EXP-010_bs256_sqrt_60ep`: 0,578 ± 0,007 / 0,616 ± 0,006), la regularización suma +6,8 pp de mean recall y +2,7 pp de accuracy. **Es el modelo final de la entrega 2.**
 - **Siguiente paso:** documentos de la entrega 2 (`reports/delivery_02/`).
 - **Corrección (2026-10-16, EXP-028):** «entrenar más» era una mala descripción del cambio. EXP-021 cambió a la vez dos factores (paciencia de EarlyStopping 15 → 25 y de ReduceLROnPlateau 6 → 8; el tope de 300 épocas nunca se alcanza). La ablación muestra que **todo el +2,9 pp es la paciencia de ReduceLROnPlateau**: la lr baja más tarde. La de EarlyStopping no cambia nada.
+- **Nota del challenge de la entrega 2** (dato del usuario, 2026-12-29; `prediction.json` del notebook, run `EXP-021_20261015-165309`, val acc 0,642): **accuracy 55,26 %**, precision 56,53 %, recall 52,88 %. Frente a la entrega 1 (EXP-010, 53,23 %): +2,0 pp de accuracy, +8,5 de precision y +6,3 de recall, la misma dirección que en validación. Como en la entrega 1, el test queda unos 9 pp por debajo de la validación (0,643 ± 0,011), cuando desde la entrega 3 la diferencia es ≤ 1 pp (EXP-051, EXP-065, EXP-081); sin etiquetas de test no se puede diagnosticar (DEC-020).
 
 ### EXP-022: Label smoothing sobre el modelo de la entrega 2
 - **Fecha:** 2026-10-15 · **Etapa:** ffNN, regularización (entrega 2) · **Base:** `EXP-021_final` · **Estado:** ejecutado (descartado)
@@ -2229,6 +2231,24 @@ No cambia ningún run anterior: todas las claves nuevas tienen como valor por de
   - Escriben `submissions/notebook_d4|d5/prediction.zip` y la concordancia con el zip enviado a Codabench.
 - **Por qué:** el enunciado de la entrega final pide un notebook por fase con la implementación y los resultados del mejor modelo de cada fase (DEC-014 de `../image-detection`). Los modelos enviados en las fases 4 y 5 se entrenaron con train + validación, así que su validación es la de su contraparte sin reentrenar: EXP-064 en la fase 4 y la OOF de EXP-067 en la fase 5.
 - **Ejecución:** trabajos 1442483 (fase 4) y 1442484 (fase 5), `standard-gpu`, L40S. **Criterio:** concordancia ≈ 100 % con `submissions/EXP-065/` y `submissions/EXP-081_mix/`.
+
+### CHG-055: Notebooks de entrega sin referencias a la bitácora (2026-12-29)
+- **Qué:** en `xview_recognition_d4.ipynb` y `xview_recognition_d5.ipynb`, y en las copias de las fases 1-3 de `../image-detection/final_delivery/notebooks/`, ni el texto ni los comentarios, los títulos de las figuras o los mensajes citan IDs de la bitácora (EXP, CHG, ISS, DEC) ni `LOGBOOK.md`. Cada decisión se explica en el propio texto.
+  - **Fases 4 y 5:**
+    - se quita `EXP_ID`, que ninguna celda usaba;
+    - los nombres de los runs guardados quedan en una sola celda de configuración, porque son los nombres de los ficheros que se cargan (`BAG_RUNS`, `FULL_RUNS`, `VAL_RESULTS`, `SUBMITTED`; `CV_PREFIX`, `FULL81`, `FULL65`);
+    - `plot_curves` admite etiquetas: la leyenda dice `member 1..3`, `fold 1..5` o `seed 1..3` en lugar del nombre del run;
+    - cada notebook termina con un «Summary of the experiments» de su fase, con las cifras de validación. En la fase 4: el espectro de transferencia. En la fase 5: el protocolo de 5 folds, la receta aceptada, las variantes descartadas y el techo.
+  - **Fases 1-3** (copias ya ejecutadas):
+    - cambian solo el texto, los comentarios y las etiquetas de la tabla estática de resumen. Las etiquetas se cambian en el código y en su salida renderizada, con las mismas cadenas;
+    - «delivery N» pasa a «phase N»;
+    - la etiqueta del último paso de la fase 2 pasa de «longer training» a «patience 25/8 (later lr drops)», como corrigió EXP-028;
+    - las salidas que imprimen el nombre del run (`Run: EXP-0NN_…`) se dejan como están, porque son el registro de la ejecución.
+- **Por qué:** petición del usuario (2026-12-29). Los notebooks se entregan a lectores que no tienen la bitácora y deben leerse como una historia autocontenida. No tiene fundamento teórico: es un cambio de presentación, sin efecto en ningún modelo ni en ninguna cifra.
+- **Comprobado:**
+  - todas las celdas de código compilan;
+  - en el nodo de acceso se ejecutaron, con un `sweep` simulado, las celdas ligeras que cambiaron en los notebooks de las fases 4 y 5 (curvas, bucles y matriz de validación), y las leyendas salen bien;
+  - las predicciones de test se ejecutarán en los trabajos 1442483 y 1442484, que siguen en cola.
 
 ## Incidencias (ISS)
 
